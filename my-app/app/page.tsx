@@ -1,11 +1,19 @@
-import { LucknowCity } from "@/components/LucknowCity/LucknowCity";
+import { Navbar } from "@/components/Navbar";
+import { PrintToFrameHero } from "@/components/PrintToFrame/PrintToFrameHero";
+import { StoreCollectionSection } from "@/components/PrintToFrame/StoreCollectionSection";
 
 export const metadata = {
-  title: "Twisted Gallery • Three.js WebGL & Next.js",
+  title: "Print Studio & Lucknow Flagship Store • Scroll-Driven 3D Showcase",
   description:
-    "Interactive WebGL Twisted Gallery with vertex displacement, post-processing barrel lens distortion, and DOM-to-Three.js synchronization.",
+    "Interactive Three.js & GSAP ScrollTrigger 3D studio printer to framed artwork experience, transitioning into our Lucknow flagship store showcase.",
 };
 
 export default function Home() {
-  return <LucknowCity />;
+  return (
+    <main className="bg-[#06070a] min-h-screen">
+      <Navbar />
+      <PrintToFrameHero />
+      <StoreCollectionSection />
+    </main>
+  );
 }
