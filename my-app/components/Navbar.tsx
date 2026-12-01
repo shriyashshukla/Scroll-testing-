@@ -8,19 +8,15 @@ export const Navbar: React.FC = () => {
   const pathname = usePathname();
 
   const links = [
-    {
-      href: "/",
-      label: "01 / Twisted Gallery",
-      description: "Three.js WebGL Shaders & Distortion",
-    },
+
     {
       href: "/perspective-zoom",
-      label: "02 / Perspective Zoom",
+      label: "01 / Perspective Zoom",
       description: "CSS 3D Parallax & Stagger Reveal",
     },
     {
       href: "/lucknow",
-      label: "03 / Lucknow Store",
+      label: "02 / Lucknow Store",
       description: "UP Map Reveal & Flagship Store",
     },
   ];
@@ -46,11 +42,10 @@ export const Navbar: React.FC = () => {
             <Link
               key={link.href}
               href={link.href}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-mono transition-all duration-200 ${
-                isActive
+              className={`px-3.5 py-1.5 rounded-full text-xs font-mono transition-all duration-200 ${isActive
                   ? "bg-zinc-800 text-white font-medium shadow-sm border border-zinc-700/80"
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60"
-              }`}
+                }`}
             >
               {link.label}
             </Link>

@@ -1,4 +1,4 @@
-import { TwistedGallery } from "@/components/TwistedGallery/TwistedGallery";
+import { LucknowCity } from "@/components/LucknowCity/LucknowCity";
 
 export const metadata = {
   title: "Twisted Gallery • Three.js WebGL & Next.js",
@@ -7,5 +7,5 @@ export const metadata = {
 };
 
 export default function Home() {
-  return <TwistedGallery />;
+  return <LucknowCity />;
 }

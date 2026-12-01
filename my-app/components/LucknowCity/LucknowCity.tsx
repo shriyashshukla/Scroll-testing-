@@ -21,18 +21,18 @@ interface StorePhoto {
 
 const STORE_BASE_PHOTOS: StorePhoto[] = [
   { id: 16, title: "Main Gallery Walkthrough", subtitle: "Flagship Art & Decor Store • Lucknow", src: "/store/store-16.jpg" },
-  { id: 5,  title: "Exhibition Hall & Collections", subtitle: "Framed Works, Sculptures & Lighting", src: "/store/store-5.jpg" },
+  { id: 5, title: "Exhibition Hall & Collections", subtitle: "Framed Works, Sculptures & Lighting", src: "/store/store-5.jpg" },
   { id: 12, title: "Curated Easel & Wall Displays", subtitle: "Original Paintings & Modern Prints", src: "/store/store-12.jpg" },
-  { id: 3,  title: "Wildlife & Ceramic Shelves", subtitle: "Framed Prints & Handcrafted Planters", src: "/store/store-3.jpg" },
-  { id: 8,  title: "Fine Art Photography Grid", subtitle: "Architectural & Landscape Editions", src: "/store/store-8.jpg" },
+  { id: 3, title: "Wildlife & Ceramic Shelves", subtitle: "Framed Prints & Handcrafted Planters", src: "/store/store-3.jpg" },
+  { id: 8, title: "Fine Art Photography Grid", subtitle: "Architectural & Landscape Editions", src: "/store/store-8.jpg" },
   { id: 14, title: "Nature & Wildlife Series", subtitle: "Signed Fine Art Collector Frames", src: "/store/store-14.jpg" },
-  { id: 1,  title: "Artist Consultation Lounge", subtitle: "Original Canvases & Textile Cushions", src: "/store/store-1.jpg" },
-  { id: 6,  title: "Equestrian Canvas Feature Wall", subtitle: "Large-Format Art & Living Space Styling", src: "/store/store-6.jpg" },
+  { id: 1, title: "Artist Consultation Lounge", subtitle: "Original Canvases & Textile Cushions", src: "/store/store-1.jpg" },
+  { id: 6, title: "Equestrian Canvas Feature Wall", subtitle: "Large-Format Art & Living Space Styling", src: "/store/store-6.jpg" },
   { id: 10, title: "Panoramas & Red Gallery Bays", subtitle: "Devotional, Floral & Heritage Works", src: "/store/store-10.jpg" },
-  { id: 2,  title: "Visitors Exploring Collections", subtitle: "Framed Miniatures & Print Editions", src: "/store/store-2.jpg" },
-  { id: 4,  title: "Storefront Curations", subtitle: "Handpicked Wall Art & Decor Pieces", src: "/store/store-4.jpg" },
-  { id: 7,  title: "Home Textiles & Wall Hangings", subtitle: "Embroidered Cushions & Quilts Section", src: "/store/store-7.jpg" },
-  { id: 9,  title: "Collector Preview Floor", subtitle: "Custom Framing & Interactive Catalog", src: "/store/store-9.jpg" },
+  { id: 2, title: "Visitors Exploring Collections", subtitle: "Framed Miniatures & Print Editions", src: "/store/store-2.jpg" },
+  { id: 4, title: "Storefront Curations", subtitle: "Handpicked Wall Art & Decor Pieces", src: "/store/store-4.jpg" },
+  { id: 7, title: "Home Textiles & Wall Hangings", subtitle: "Embroidered Cushions & Quilts Section", src: "/store/store-7.jpg" },
+  { id: 9, title: "Collector Preview Floor", subtitle: "Custom Framing & Interactive Catalog", src: "/store/store-9.jpg" },
   { id: 11, title: "Studio Lighting & Red Accents", subtitle: "Warm Bamboo Pendants & Track Gallery", src: "/store/store-11.jpg" },
   { id: 13, title: "Close-Up Artworks & Framing", subtitle: "Gallery-Grade Mounting & Finishes", src: "/store/store-13.jpg" },
   { id: 15, title: "Portrait & Contemporary Corner", subtitle: "Minimalist & Pop Art Selection", src: "/store/store-15.jpg" },
@@ -49,7 +49,8 @@ const LUCKNOW_LETTERS = ["L", "U", "C", "K", "N", "O", "W"];
 
 export const LucknowCity: React.FC = () => {
   const rootRef = useRef<HTMLDivElement>(null);
-  const introRef = useRef<HTMLElement>(null);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const runwayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
@@ -79,9 +80,10 @@ export const LucknowCity: React.FC = () => {
 
   useEffect(() => {
     const root = rootRef.current;
-    const introEl = introRef.current;
+    const flowEl = flowRef.current;
+    const runwayEl = runwayRef.current;
     const cityContent = contentRef.current;
-    if (!root || !introEl || !cityContent) return;
+    if (!root || !flowEl || !runwayEl || !cityContent) return;
 
     // Reset page scroll to top on mount so the opening hero title always plays cleanly
     window.scrollTo(0, 0);
@@ -215,7 +217,7 @@ export const LucknowCity: React.FC = () => {
         .to(
           lucknowPath,
           {
-            duration: 3,
+            duration: 2.5,
             stroke: "#ef4444",
             fill: "#ef4444",
           },
@@ -226,7 +228,7 @@ export const LucknowCity: React.FC = () => {
           {
             y: 0,
             opacity: 1,
-            stagger: 0.25,
+            stagger: 0.22,
             duration: 2,
           },
           "lko-=0.15"
@@ -235,18 +237,16 @@ export const LucknowCity: React.FC = () => {
           otherPaths,
           {
             opacity: 0.35,
-            duration: 3,
+            duration: 2.5,
           },
           "lko-=0.15"
         )
-        // Phase 4 ("dock"): Gently dock "LUCKNOW" toward top before unpinning into the Store section
+        // Phase 4 ("dock"): Lift "LUCKNOW" gently above center so the gallery rises cleanly below it
         .to(
           ".lucknow-intro-text",
           {
-            duration: 4,
-            top: "14vh",
-            fontSize: "clamp(1.6rem, 3.6vh, 2.4rem)",
-            color: "#fff",
+            duration: 2.2,
+            top: "24vh",
             y: 0,
           },
           "dock"
@@ -254,12 +254,10 @@ export const LucknowCity: React.FC = () => {
 
       const st = ScrollTrigger.create({
         animation: intro,
-        scrub: 1.2,
-        trigger: introEl,
+        scrub: 0.9,
+        trigger: flowEl,
         start: "top top",
-        end: () => `+=${Math.round(window.innerHeight * 1.15)}`,
-        pin: true,
-        pinSpacing: true,
+        end: () => `+=${Math.max(runwayEl.offsetHeight, Math.round(window.innerHeight * 0.95))}`,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           setDebugState((prev) => ({
@@ -301,85 +299,91 @@ export const LucknowCity: React.FC = () => {
         </div>
       )}
 
-      {/* Pinned Uttar Pradesh Map + Hero Title + Staggered LUCKNOW Reveal */}
-      <section ref={introRef} className="lucknow-intro">
-        <div className="lucknow-intro-stage">
-          {/* Opening Hero Title */}
-          <div className="lucknow-title">
-            <span>A QUICK LOOK — OUR STORE</span>
-            <span>AT LUCKNOW</span>
-            <span>IN UTTAR PRADESH</span>
-          </div>
+          {/* Sticky UP Map + LUCKNOW Reveal leading directly into Sliding Store Gallery */}
+          <div ref={flowRef} className="lucknow-flow">
+            <section className="lucknow-intro">
+              <div className="lucknow-intro-stage">
+                {/* Opening Hero Title */}
+                <div className="lucknow-title">
+                  <span>A QUICK LOOK — OUR STORE</span>
+                  <span>AT LUCKNOW</span>
+                  <span>IN UTTAR PRADESH</span>
+                </div>
 
-          {/* Bottom Scroll Prompt */}
-          <div className="lucknow-scroll">
-            <svg
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="8 12 12 16 16 12" />
-              <line x1="12" y1="8" x2="12" y2="16" />
-            </svg>
-            <span className="text-[10px] font-mono tracking-widest uppercase text-zinc-400">
-              Scroll to locate our Lucknow store
-            </span>
-          </div>
+                  {/* Bottom Scroll Prompt */}
+                  <div className="lucknow-scroll">
+                    <svg
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="8 12 12 16 16 12" />
+                      <line x1="12" y1="8" x2="12" y2="16" />
+                    </svg>
+                    <span className="text-[10px] font-mono tracking-widest uppercase text-zinc-400">
+                      Scroll to locate our Lucknow store
+                    </span>
+                  </div>
 
-          {/* Authentic 75-District Uttar Pradesh Vector Map */}
-          <svg
-            className="up-map-svg"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox={UP_MAP_VIEWBOX}
-            aria-label="Map of Uttar Pradesh highlighting Lucknow"
-          >
-            <g id="uttar-pradesh">
-              {UP_DISTRICTS.map((district) => (
-                <path
-                  key={district.id}
-                  id={district.id}
-                  data-name={district.name}
-                  aria-label={`${district.name}, Uttar Pradesh`}
-                  d={district.d}
-                  onMouseEnter={() =>
-                    setDebugState((prev) => ({ ...prev, hoveredDistrict: district.name }))
-                  }
-                  onMouseLeave={() =>
-                    setDebugState((prev) => ({ ...prev, hoveredDistrict: null }))
-                  }
-                />
-              ))}
-            </g>
-          </svg>
+                  {/* Authentic 75-District Uttar Pradesh Vector Map */}
+                  <svg
+                    className="up-map-svg"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox={UP_MAP_VIEWBOX}
+                    aria-label="Map of Uttar Pradesh highlighting Lucknow"
+                  >
+                    <g id="uttar-pradesh">
+                      {UP_DISTRICTS.map((district) => (
+                        <path
+                          key={district.id}
+                          id={district.id}
+                          data-name={district.name}
+                          aria-label={`${district.name}, Uttar Pradesh`}
+                          d={district.d}
+                          onMouseEnter={() =>
+                            setDebugState((prev) => ({ ...prev, hoveredDistrict: district.name }))
+                          }
+                          onMouseLeave={() =>
+                            setDebugState((prev) => ({ ...prev, hoveredDistrict: null }))
+                          }
+                        />
+                      ))}
+                    </g>
+                  </svg>
 
-          {/* Staggered "LUCKNOW" Letters */}
-          <div className="lucknow-intro-text" aria-label="Lucknow">
-            {LUCKNOW_LETTERS.map((letter, idx) => (
-              <span key={idx}>{letter}</span>
-            ))}
+            {/* Staggered "LUCKNOW" Letters */ }
+                      < div className = "lucknow-intro-text" aria - label= "Lucknow" >
+                      {
+                        LUCKNOW_LETTERS.map((letter, idx) => (
+                          <span key={idx}>{letter}</span>
+                        ))
+                      }
+              </div>
           </div>
-        </div>
       </section>
 
-      {/* Normal-Flow 3-Column Store Masonry Gallery (zero absolute overlap or empty bottom space) */}
-      <section ref={contentRef} className="lucknow-content">
-        <div className="max-w-[1200px] mx-auto mb-6 pt-2 pb-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-red-400">
-              Flagship Gallery &amp; Decor Experience Center
-            </p>
-            <h2 className="text-lg md:text-2xl font-semibold text-white tracking-wide">
-              Our Store at Lucknow, Uttar Pradesh
-            </h2>
+        {/* Exact runway for UP Map draw + LUCKNOW reveal; photos slide in right at 95vh */}
+        <div ref={runwayRef} className="h-[95vh] pointer-events-none" aria-hidden="true" />
+
+        {/* Normal-Flow 3-Column Store Masonry Gallery (slides right up over sticky map) */}
+        <section ref={contentRef} className="lucknow-content">
+          <div className="max-w-[1200px] mx-auto mb-6 pt-2 pb-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-red-400">
+                Flagship Gallery &amp; Decor Experience Center
+              </p>
+              <h2 className="text-lg md:text-2xl font-semibold text-white tracking-wide">
+                Our Store at Lucknow, Uttar Pradesh
+              </h2>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700/80 text-[11px] font-mono text-zinc-300">
+              17 Store Views • Fine Art, Photography &amp; Decor
+            </span>
           </div>
-          <span className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-700/80 text-[11px] font-mono text-zinc-300">
-            17 Store Views • Fine Art, Photography &amp; Decor
-          </span>
-        </div>
 
         <div className="lucknow-inner">
           {GALLERY_CARDS.map((photo) => (
@@ -397,18 +401,19 @@ export const LucknowCity: React.FC = () => {
           ))}
         </div>
 
-        {/* Clean Footer */}
-        <footer className="max-w-[1200px] mx-auto mt-14 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-zinc-500">
-          <span>OUR STORE • LUCKNOW, UTTAR PRADESH</span>
-          <span>NEXT.JS 16 • GSAP SCROLLTRIGGER • 75-DISTRICT UP SVG</span>
-        </footer>
-      </section>
+      {/* Clean Footer */}
+      <footer className="max-w-[1200px] mx-auto mt-14 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-zinc-500">
+        <span>OUR STORE • LUCKNOW, UTTAR PRADESH</span>
+        <span>NEXT.JS 16 • GSAP SCROLLTRIGGER • 75-DISTRICT UP SVG</span>
+      </footer>
+  </section>
+      </div >
 
-      {/* Interactive Inspector HUD */}
-      <LucknowDebugPanel
-        state={debugState}
-        onChange={(patch) => setDebugState((prev) => ({ ...prev, ...patch }))}
+  {/* Interactive Inspector HUD */ }
+  < LucknowDebugPanel
+state = { debugState }
+onChange = {(patch) => setDebugState((prev) => ({ ...prev, ...patch }))}
       />
-    </div>
+    </div >
   );
 };

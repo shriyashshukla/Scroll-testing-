@@ -138,13 +138,21 @@
   }
 }
 
-/* ── Pinned Intro Section & Uttar Pradesh SVG ────────────────────────────── */
-.lucknow-intro {
+/* ── Sticky Wrapper & Intro Map Stage ────────────────────────────────────── */
+.lucknow-flow {
   position: relative;
+  overflow: visible;
+}
+
+.lucknow-intro {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   padding: 0 30px;
   margin-left: auto;
   margin-right: auto;
   overflow: hidden;
+  z-index: 2;
 }
 
 .lucknow-intro-stage {
@@ -207,14 +215,16 @@
 }
 
 /* ── Normal-Flow Store Gallery Section (.lucknow-content) ─────────────────── */
+/* Scrolls directly up over the sticky Uttar Pradesh + LUCKNOW stage with zero overlap bugs */
 .lucknow-content {
   position: relative;
   width: 100%;
   color: #e4e4e7;
-  z-index: 5;
+  z-index: 10;
   background-color: #111;
-  padding: 28px 5% 80px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 36px 5% 80px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -28px 70px rgba(0, 0, 0, 0.9);
 }
 
 .lucknow-inner {
