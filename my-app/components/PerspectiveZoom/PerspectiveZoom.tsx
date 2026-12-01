@@ -249,7 +249,8 @@ export const PerspectiveZoom: React.FC = () => {
 
     // Wire Lenis into GSAP's ticker so ScrollTrigger scrubbing is frame-perfect
     lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((time) => lenis.raf(time * 1000));
+    const onTick = (time: number) => lenis.raf(time * 1000);
+    gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
 
     // =========================================================================
@@ -340,7 +341,7 @@ export const PerspectiveZoom: React.FC = () => {
     // CLEANUP
     // =========================================================================
     return () => {
-      gsap.ticker.remove((time) => lenis.raf(time * 1000));
+      gsap.ticker.remove(onTick);
       lenis.destroy();
       ScrollTrigger.getAll().forEach((t) => t.kill());
       gsap.killTweensOf(".heading, .zoom-item, .opacity-reveal");

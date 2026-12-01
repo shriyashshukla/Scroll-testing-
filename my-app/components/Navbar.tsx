@@ -18,6 +18,11 @@ export const Navbar: React.FC = () => {
       label: "02 / Perspective Zoom",
       description: "CSS 3D Parallax & Stagger Reveal",
     },
+    {
+      href: "/lucknow",
+      label: "03 / Lucknow Store",
+      description: "UP Map Reveal & Flagship Store",
+    },
   ];
 
   return (

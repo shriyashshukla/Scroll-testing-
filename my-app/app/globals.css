@@ -23,7 +23,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* matches: body { background-color: var(--color-black); color: var(--color-white);

@@ -1,0 +1,262 @@
+/* ============================================================================
+   LUCKNOW / UTTAR PRADESH MAP SCROLL EXPERIENCE
+   Faithful adaptation of the Istanbul SVG ScrollTrigger CodePen, scoped cleanly
+   under .lucknow-page so it never collides with other Next.js routes.
+   ============================================================================ */
+
+.lucknow-page {
+  color: #fff;
+  background-color: #111;
+  font-weight: 600;
+  min-height: 100vh;
+  position: relative;
+}
+
+.lucknow-font-jost {
+  font-family: var(--font-jost), "Jost", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ── Loading Overlay ─────────────────────────────────────────────────────── */
+.lucknow-loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  background-color: rgba(10, 10, 12, 0.94);
+  backdrop-filter: blur(8px);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  font-weight: 400;
+  font-size: 24px;
+  font-family: var(--font-jost), "Jost", sans-serif;
+  transition: opacity 0.4s ease;
+}
+
+.lds-ripple {
+  display: inline-block;
+  position: relative;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 10px;
+}
+
+.lds-ripple div {
+  position: absolute;
+  border: 4px solid #ef4444;
+  opacity: 1;
+  border-radius: 50%;
+  animation: lds-ripple 1s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.lds-ripple div:nth-child(2) {
+  animation-delay: -0.5s;
+}
+
+@keyframes lds-ripple {
+  0% {
+    top: 36px;
+    left: 36px;
+    width: 0;
+    height: 0;
+    opacity: 1;
+  }
+
+  100% {
+    top: 0px;
+    left: 0px;
+    width: 72px;
+    height: 72px;
+    opacity: 0;
+  }
+}
+
+/* ── Opening Hero Title (scoped inside pinned intro stage) ──────────────── */
+.lucknow-title {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  font-size: clamp(2.8rem, 7.6vw, 5.8rem);
+  line-height: 1.04;
+  color: #ef4444;
+  font-family: var(--font-jost), "Jost", sans-serif;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 30px;
+  pointer-events: none;
+  z-index: 2;
+  text-align: center;
+}
+
+.lucknow-title span {
+  white-space: nowrap;
+  display: block;
+}
+
+.lucknow-title span:first-child {
+  color: #fff;
+  font-size: clamp(1rem, 2.3vw, 2.1rem);
+  letter-spacing: 0.14em;
+  margin-bottom: 10px;
+}
+
+/* ── Bottom Scroll Cue (scoped inside pinned intro stage) ────────────────── */
+.lucknow-scroll {
+  position: absolute;
+  width: 100%;
+  bottom: 24px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-weight: 400;
+  pointer-events: none;
+  z-index: 2;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.lucknow-scroll svg {
+  width: 28px;
+  height: 28px;
+  animation: lucknow-down 1s alternate infinite both;
+}
+
+@keyframes lucknow-down {
+  0% {
+    transform: translateY(-6px);
+  }
+
+  100% {
+    transform: translateY(6px);
+  }
+}
+
+/* ── Pinned Intro Section & Uttar Pradesh SVG ────────────────────────────── */
+.lucknow-intro {
+  position: relative;
+  padding: 0 30px;
+  margin-left: auto;
+  margin-right: auto;
+  overflow: hidden;
+}
+
+.lucknow-intro-stage {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.lucknow-intro svg.up-map-svg {
+  max-width: 920px;
+  max-height: 76vh;
+  width: 100%;
+  height: auto;
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  overflow: visible;
+}
+
+.lucknow-intro svg.up-map-svg path {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1.1;
+  fill: transparent;
+  cursor: pointer;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+}
+
+.lucknow-intro svg.up-map-svg path:hover {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 1.8;
+}
+
+/* ── Staggered "LUCKNOW" Reveal Text ─────────────────────────────────────── */
+.lucknow-intro-text {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  left: 0;
+  font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+  letter-spacing: 0.14em;
+  justify-content: center;
+  font-family: var(--font-jost), "Jost", sans-serif;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.lucknow-intro-text span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+.lucknow-intro-text span:nth-child(even) {
+  transform: translateY(-40px);
+}
+
+/* ── Normal-Flow Store Gallery Section (.lucknow-content) ─────────────────── */
+.lucknow-content {
+  position: relative;
+  width: 100%;
+  color: #e4e4e7;
+  z-index: 5;
+  background-color: #111;
+  padding: 28px 5% 80px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lucknow-inner {
+  column-count: 3;
+  column-gap: 1.4vw;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .lucknow-inner {
+    column-count: 2;
+    column-gap: 2.2vw;
+  }
+}
+
+@media (max-width: 560px) {
+  .lucknow-inner {
+    column-count: 1;
+  }
+}
+
+.lucknow-card {
+  break-inside: avoid;
+  margin-bottom: 1.4vw;
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lucknow-card img {
+  width: 100%;
+  display: block;
+  opacity: 0.7;
+  filter: grayscale(0.85);
+  transition: opacity 0.7s ease, filter 0.7s ease, transform 0.6s ease;
+  will-change: opacity, filter;
+}
+
+.lucknow-card:hover img {
+  transform: scale(1.03);
+}
