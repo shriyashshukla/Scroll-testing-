@@ -33,7 +33,7 @@ export function createDoorstepRig(): DoorstepRig {
   const materials: THREE.Material[] = [];
   const textures: THREE.Texture[] = [];
   const revealTracks: ColorTrackEntry[] = [];
-  const darkVoidColor = new THREE.Color(0x06070a);
+  const darkVoidColor = new THREE.Color(0xf6ede8);
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -119,29 +119,30 @@ export function createDoorstepRig(): DoorstepRig {
     c.height = 512;
     const g = c.getContext("2d")!;
 
-    // Twilight architectural plaster fading softly toward outer night margins
-    const wallGrad = g.createRadialGradient(268, 224, 34, 256, 256, 232);
-    wallGrad.addColorStop(0.0, "#ffe4c8");
-    wallGrad.addColorStop(0.32, "#e0bcae");
-    wallGrad.addColorStop(0.62, "#5b5263");
-    wallGrad.addColorStop(0.84, "#151722");
-    wallGrad.addColorStop(1.0, "#06070a");
+    g.clearRect(0, 0, 512, 512);
+    // Warm golden-hour plaster blending transparently into red & off-white studio backdrop
+    const wallGrad = g.createRadialGradient(268, 230, 42, 256, 256, 238);
+    wallGrad.addColorStop(0.0, "rgba(255, 232, 210, 1.0)");
+    wallGrad.addColorStop(0.38, "rgba(236, 194, 180, 0.96)");
+    wallGrad.addColorStop(0.68, "rgba(196, 118, 112, 0.58)");
+    wallGrad.addColorStop(0.88, "rgba(180, 82, 78, 0.16)");
+    wallGrad.addColorStop(1.0, "rgba(250, 245, 239, 0.0)");
     g.fillStyle = wallGrad;
     g.fillRect(0, 0, 512, 512);
 
-    // Architectural panel grid lines subtly fading in the lit porch center
-    g.strokeStyle = "rgba(45, 36, 48, 0.22)";
+    // Architectural panel grid lines subtly fading inside center facade
+    g.strokeStyle = "rgba(110, 38, 34, 0.16)";
     g.lineWidth = 1.5;
     for (let x = 112; x <= 400; x += 64) {
       g.beginPath();
-      g.moveTo(x, 60);
-      g.lineTo(x, 420);
+      g.moveTo(x, 72);
+      g.lineTo(x, 405);
       g.stroke();
     }
-    for (let y = 80; y <= 400; y += 72) {
+    for (let y = 84; y <= 400; y += 72) {
       g.beginPath();
-      g.moveTo(96, y);
-      g.lineTo(416, y);
+      g.moveTo(104, y);
+      g.lineTo(408, y);
       g.stroke();
     }
 
@@ -222,6 +223,9 @@ export function createDoorstepRig(): DoorstepRig {
   const wallMat = trackStdMat({
     map: wallTex,
     color: 0xffffff,
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
     roughness: 0.88,
     metalness: 0.02,
   });
@@ -680,6 +684,7 @@ export function createDoorstepRig(): DoorstepRig {
         entry.material.emissiveIntensity = entry.targetEmissiveIntensity * a;
       }
     });
+    wallMat.opacity = a;
     groundShadowMat.opacity = 0.24 * a;
     sunsetLight.intensity = 1.85 * a;
   };

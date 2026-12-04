@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function Home() {
   return (
-    <main className="bg-[#06070a] min-h-screen">
+    <main className="bg-[#faf5ef] text-zinc-900 min-h-screen">
       <Navbar />
       <PrintToFrameHero />
     </main>

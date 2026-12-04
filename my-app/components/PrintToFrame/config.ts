@@ -49,6 +49,69 @@ export interface SceneCopyItem {
   focusProgress: number;
 }
 
+export type FrameStyleId =
+  | "walnut"
+  | "gold"
+  | "black-floater"
+  | "crimson-teak"
+  | "ivory-oak"
+  | "silver-fluted";
+
+export interface FrameCatalogItem {
+  id: FrameStyleId;
+  name: string;
+  patternLabel: string;
+  swatchHex: string;
+  accentHex?: string;
+}
+
+export const DEFAULT_FRAME_STYLE_ID: FrameStyleId = "walnut";
+
+export const FRAME_CATALOG: FrameCatalogItem[] = [
+  {
+    id: "walnut",
+    name: "Natural Walnut",
+    patternLabel: "Warm Satin Hardwood Grain",
+    swatchHex: "#6d442b",
+    accentHex: "#3e2414",
+  },
+  {
+    id: "gold",
+    name: "24k Royal Gold",
+    patternLabel: "Ornate Carved Filigree",
+    swatchHex: "#d4af37",
+    accentHex: "#8a6612",
+  },
+  {
+    id: "black-floater",
+    name: "Onyx Floater",
+    patternLabel: "ClickedArt Matte Ebony",
+    swatchHex: "#1c1c21",
+    accentHex: "#52525b",
+  },
+  {
+    id: "crimson-teak",
+    name: "Crimson Rosewood",
+    patternLabel: "Double-Bead Red Lacquer",
+    swatchHex: "#9b1c24",
+    accentHex: "#4c0a0f",
+  },
+  {
+    id: "ivory-oak",
+    name: "Off-White Oak",
+    patternLabel: "Alabaster Linen & Gold Lip",
+    swatchHex: "#ede6dc",
+    accentHex: "#c9a659",
+  },
+  {
+    id: "silver-fluted",
+    name: "Silver Fluted",
+    patternLabel: "Brushed Architectural Ridges",
+    swatchHex: "#cbd5e1",
+    accentHex: "#64748b",
+  },
+];
+
 export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
   {
     id: 1,
@@ -57,7 +120,7 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     dockLabel: "Printer",
     title: "Crafted From Digital File to Museum Piece",
     description:
-      "Hero load · Canon PRO-series studio plotter centered with subtle idle motion and 12-pigment precision.",
+      "Hero load · Canon PRO-series studio plotter centered on warm red & off-white canvas with subtle idle motion.",
     align: "center",
     start: 0.0,
     end: 0.08,
@@ -73,8 +136,8 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
       "Scroll · Artwork progressively emerges from the wide-format throat beneath the sweeping printhead.",
     align: "left",
     start: 0.08,
-    end: 0.21,
-    focusProgress: 0.16,
+    end: 0.19,
+    focusProgress: 0.14,
   },
   {
     id: 3,
@@ -85,99 +148,86 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Artwork clears the platen, flattens to museum tolerance, and glides smoothly to the showcase axis.",
     align: "left",
-    start: 0.21,
-    end: 0.31,
-    focusProgress: 0.28,
+    start: 0.19,
+    end: 0.28,
+    focusProgress: 0.24,
   },
   {
     id: 4,
-    eyebrow: "04 / WALNUT FRAME",
-    shortLabel: "04 Walnut frame",
-    dockLabel: "Walnut",
-    title: "Solid Walnut 45° Mitered Framing",
+    eyebrow: "04 / CUSTOM FRAME STUDIO",
+    shortLabel: "04 Frame studio",
+    dockLabel: "Frames",
+    title: "Default Joinery & Floating 3D Frames",
     description:
-      "Four precision-milled top, bottom, left, and right walnut rails converge cleanly around the artwork.",
+      "Your default walnut frame locks cleanly onto the print, then six empty patterned 3D frames glide in from left and right — click any to choose your frame.",
     align: "left",
-    start: 0.31,
-    end: 0.42,
-    focusProgress: 0.37,
+    start: 0.28,
+    end: 0.45,
+    focusProgress: 0.425,
   },
   {
     id: 5,
-    eyebrow: "05 / GOLDEN FRAME",
-    shortLabel: "05 Golden frame",
-    dockLabel: "Gold",
-    title: "24k Brushed Gold Gallery Frame",
-    description:
-      "The walnut frame parts smoothly as four full 24k brushed-gold mitered rails assemble, showcasing multiple frame finishes.",
-    align: "left",
-    start: 0.42,
-    end: 0.54,
-    focusProgress: 0.5,
-  },
-  {
-    id: 6,
-    eyebrow: "06 / 3D ROTATION",
-    shortLabel: "06 3D rotation",
+    eyebrow: "05 / 3D ROTATION",
+    shortLabel: "05 3D rotation",
     dockLabel: "Rotate",
     title: "Carved Depth & Recessed Rabbet Pocket",
     description:
-      "Completed 24k brushed-gold frame rotates in 3D to reveal chamfered metallic depth and rear cavity.",
+      "Completed framed artwork rotates in 3D to reveal chamfered moulding depth, pattern grain, and rear pocket.",
     align: "left",
-    start: 0.54,
-    end: 0.64,
-    focusProgress: 0.6,
+    start: 0.45,
+    end: 0.56,
+    focusProgress: 0.505,
   },
   {
-    id: 7,
-    eyebrow: "07 / GREEN BACKING",
-    shortLabel: "07 Green backing",
+    id: 6,
+    eyebrow: "06 / GREEN BACKING",
+    shortLabel: "06 Green backing",
     dockLabel: "Backing",
     title: "Acid-Free Green Backing Board",
     description:
       "Conservation green backing board slides into the rear rabbet pocket and locks with brass turn-clips.",
     align: "left",
-    start: 0.64,
-    end: 0.72,
-    focusProgress: 0.68,
+    start: 0.56,
+    end: 0.65,
+    focusProgress: 0.605,
   },
   {
-    id: 8,
-    eyebrow: "08 / MUSEUM GLASS",
-    shortLabel: "08 Museum glass",
+    id: 7,
+    eyebrow: "07 / MUSEUM GLASS",
+    shortLabel: "07 Museum glass",
     dockLabel: "Glass",
     title: "UV Anti-Reflective Gallery Glazing",
     description:
-      "Optically clear tempered museum glass glides diagonally into the golden frame rabbet, sealing the artwork beneath.",
+      "Optically clear tempered museum glass glides diagonally into the frame rabbet, sealing the artwork beneath.",
     align: "left",
-    start: 0.72,
-    end: 0.81,
-    focusProgress: 0.765,
+    start: 0.65,
+    end: 0.74,
+    focusProgress: 0.695,
   },
   {
-    id: 9,
-    eyebrow: "09 / BUBBLE WRAP & BOX PACKING",
-    shortLabel: "09 Pack & box",
+    id: 8,
+    eyebrow: "08 / BUBBLE WRAP & CRATE",
+    shortLabel: "08 Pack & box",
     dockLabel: "Pack & Box",
     title: "Bubble-Wrapped & Packed Into Art Crate",
     description:
-      "Honeycomb bubble wrap shields the glazed frame before sliding into an open corrugated kraft box that folds shut and seals.",
+      "Honeycomb bubble wrap shields the glazed frame before sliding into an open kraft carton that folds shut and seals.",
     align: "left",
-    start: 0.80,
-    end: 0.91,
-    focusProgress: 0.855,
+    start: 0.74,
+    end: 0.86,
+    focusProgress: 0.80,
   },
   {
-    id: 10,
-    eyebrow: "10 / DOORSTEP DELIVERY",
-    shortLabel: "10 Doorstep spin",
+    id: 9,
+    eyebrow: "09 / DOORSTEP DELIVERY",
+    shortLabel: "09 Doorstep delivery",
     dockLabel: "Doorstep",
     title: "Delivered Ready to Your Doorstep",
     description:
-      "Sealed parcel spins 360°, travels back onto the sunlit porch doorstep, and rests ready to unbox.",
+      "Sealed parcel spins 360°, travels back onto the golden-hour 3D house porch steps, and lands in front of the doorway.",
     align: "left",
-    start: 0.91,
+    start: 0.86,
     end: 1.01,
-    focusProgress: 0.985,
+    focusProgress: 0.96,
   },
 ];

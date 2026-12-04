@@ -6,11 +6,18 @@ import * as THREE from "three";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { FEATURED_ARTWORK, PRINT_TO_FRAME_SCENES } from "./config";
+import {
+  DEFAULT_FRAME_STYLE_ID,
+  FEATURED_ARTWORK,
+  FRAME_CATALOG,
+  PRINT_TO_FRAME_SCENES,
+  type FrameStyleId,
+} from "./config";
 import { createStudioTextures } from "./textures";
 import { createStudioPrinter } from "./printerBuilder";
 import { createFramedArtworkRig, type MiteredRailSet } from "./frameBuilder";
 import { createDoorstepRig } from "./doorstepBuilder";
+import { createFloatingFramesRig } from "./floatingFramesBuilder";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -32,29 +39,46 @@ function animateRailSet(
   baseZ = 0
 ) {
   const visible = progress > 0.002;
-  const topBottomEase = easeOutCubic(smoothstep(0.0, 0.86, progress));
-  const leftRightEase = easeOutCubic(smoothstep(0.14, 1.0, progress));
+  const railEase = easeOutCubic(smoothstep(0.0, 0.92, progress));
 
   rails.top.visible = visible;
   rails.bottom.visible = visible;
   rails.left.visible = visible;
   rails.right.visible = visible;
 
-  rails.top.position.set(0, lerp(travel, 0, topBottomEase), baseZ + lerp(startZOffset, 0, topBottomEase));
-  rails.bottom.position.set(0, lerp(-travel, 0, topBottomEase), baseZ + lerp(startZOffset, 0, topBottomEase));
-  rails.left.position.set(lerp(-travel, 0, leftRightEase), 0, baseZ + lerp(startZOffset, 0, leftRightEase));
-  rails.right.position.set(lerp(travel, 0, leftRightEase), 0, baseZ + lerp(startZOffset, 0, leftRightEase));
+  rails.top.position.set(0, lerp(travel, 0, railEase), baseZ + lerp(startZOffset, 0, railEase));
+  rails.bottom.position.set(0, lerp(-travel, 0, railEase), baseZ + lerp(startZOffset, 0, railEase));
+  rails.left.position.set(lerp(-travel, 0, railEase), 0, baseZ + lerp(startZOffset, 0, railEase));
+  rails.right.position.set(lerp(travel, 0, railEase), 0, baseZ + lerp(startZOffset, 0, railEase));
 }
 
 export const PrintToFrameHero: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const scrollToStageRef = useRef<(targetProgress: number) => void>(() => { });
+  const scrollToStageRef = useRef<(targetProgress: number) => void>(() => {});
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [selectedFrameId, setSelectedFrameId] = useState<FrameStyleId>(DEFAULT_FRAME_STYLE_ID);
+  const [hoveredFrameId, setHoveredFrameId] = useState<FrameStyleId | null>(null);
 
-  // Derive active scene from scroll progress
+  // Mirror React interaction state in refs for zero-overhead WebGL loop updates
+  const selectedFrameIdRef = useRef<FrameStyleId>(DEFAULT_FRAME_STYLE_ID);
+  const hoveredFrameIdRef = useRef<FrameStyleId | null>(null);
+  const frameSwapBounceRef = useRef(0);
+
+  const selectFrame = (id: FrameStyleId) => {
+    selectedFrameIdRef.current = id;
+    setSelectedFrameId(id);
+    frameSwapBounceRef.current = 1.0;
+  };
+
+  const selectedFrameMeta =
+    FRAME_CATALOG.find((f) => f.id === selectedFrameId) || FRAME_CATALOG[0];
+  const hoveredFrameMeta = hoveredFrameId
+    ? FRAME_CATALOG.find((f) => f.id === hoveredFrameId) || null
+    : null;
+
   const activeSceneIndex = Math.max(
     0,
     PRINT_TO_FRAME_SCENES.findIndex(
@@ -64,6 +88,7 @@ export const PrintToFrameHero: React.FC = () => {
     )
   );
   const activeScene = PRINT_TO_FRAME_SCENES[activeSceneIndex] || PRINT_TO_FRAME_SCENES[0];
+  const isFrameStudioStep = scrollProgress >= 0.28 && scrollProgress < 0.45;
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -81,11 +106,11 @@ export const PrintToFrameHero: React.FC = () => {
     const lenis = reduced
       ? null
       : new Lenis({
-        duration: 1.1,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        orientation: "vertical",
-        smoothWheel: true,
-      });
+          duration: 1.1,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          orientation: "vertical",
+          smoothWheel: true,
+        });
     if (lenis) {
       lenis.on("scroll", ScrollTrigger.update);
     }
@@ -96,7 +121,7 @@ export const PrintToFrameHero: React.FC = () => {
     gsap.ticker.lagSmoothing(0);
 
     // =========================================================================
-    // 2. THREE.JS STUDIO SCENE, LIGHTING & SHADOWS
+    // 2. THREE.JS STUDIO SCENE, RED & OFF-WHITE LIGHTING & SHADOWS
     // =========================================================================
     const scene = new THREE.Scene();
 
@@ -114,8 +139,8 @@ export const PrintToFrameHero: React.FC = () => {
       const frameCamZ = asp < 0.72 ? 7.35 : asp < 1.05 ? 5.65 : 4.92;
       const stageScale = w < 640 ? 0.68 : isTablet ? 0.86 : 1.0;
       const rightOffset = isDesktop ? 0.78 : isTablet ? (asp >= 1.0 ? 0.56 : 0.34) : 0.0;
-      const productY = isDesktop ? 0.02 : isTablet ? 0.05 : 0.68;
-      const productScale = isDesktop ? 0.76 : isTablet ? 0.72 : 0.5;
+      const productY = isDesktop ? 0.02 : isTablet ? 0.05 : 0.62;
+      const productScale = isDesktop ? 0.76 : isTablet ? 0.72 : 0.48;
       const doorDestX = isDesktop ? 1.32 : isTablet ? (asp >= 1.0 ? 0.84 : 0.48) : 0.0;
       const doorDestY = isDesktop ? -1.57 : isTablet ? -1.22 : -0.46;
       const doorDestZ = isDesktop ? -2.35 : isTablet ? -2.05 : -1.9;
@@ -150,20 +175,20 @@ export const PrintToFrameHero: React.FC = () => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.04;
     renderer.localClippingEnabled = true;
 
     host.innerHTML = "";
     host.appendChild(renderer.domElement);
 
-    // Studio Lighting Rig (Key, Cool Rim, Warm Fill, Hemisphere Studio Bounce)
-    const hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x181a24, 0.65);
+    // Warm Gallery Red & Off-White Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xfffcf8, 0xe8cbc6, 1.05);
     scene.add(hemiLight);
 
-    const ambientLight = new THREE.AmbientLight(0xdbe2f0, 0.5);
+    const ambientLight = new THREE.AmbientLight(0xfff6f2, 0.48);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5ea, 2.3);
+    const keyLight = new THREE.DirectionalLight(0xfff9f2, 2.25);
     keyLight.position.set(3.4, 5.2, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 2048;
@@ -178,33 +203,34 @@ export const PrintToFrameHero: React.FC = () => {
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x9ec5ff, 2.15);
-    rimLight.position.set(-4.2, 3.2, -3.4);
+    // Warm ruby/crimson rim bounce & soft champagne gold rear rim
+    const rimLight = new THREE.DirectionalLight(0xfca5a5, 1.35);
+    rimLight.position.set(-4.4, 3.0, -3.5);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xffeedd, 1.25);
+    const fillLight = new THREE.DirectionalLight(0xfff7f3, 1.15);
     fillLight.position.set(-3.0, 1.4, 3.4);
     scene.add(fillLight);
 
-    const lowFrontFill = new THREE.DirectionalLight(0xcdd6f4, 0.85);
+    const lowFrontFill = new THREE.DirectionalLight(0xfdf2f2, 0.72);
     lowFrontFill.position.set(0.5, 0.3, 4.5);
     scene.add(lowFrontFill);
 
-    const rearGoldFill = new THREE.DirectionalLight(0xfff0cc, 1.45);
+    const rearGoldFill = new THREE.DirectionalLight(0xffe8c2, 1.35);
     rearGoldFill.position.set(3.4, 2.4, -4.0);
     scene.add(rearGoldFill);
 
-    // Subtle studio floor shadow-catcher plane beneath the printer
+    // Subtle soft studio floor shadow beneath Canon PRO printer on off-white floor
     const shadowFloorGeo = new THREE.PlaneGeometry(14, 14);
     shadowFloorGeo.rotateX(-Math.PI / 2);
-    const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.42 });
+    const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.24 });
     const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
     shadowFloor.position.y = -0.672;
     shadowFloor.receiveShadow = true;
     scene.add(shadowFloor);
 
     // =========================================================================
-    // 3. PROCEDURAL MATERIALS, ARTWORK TEXTURE, 3D PRINTER & FRAMED ARTWORK
+    // 3. TEXTURES, PRINTER, FRAMED ARTWORK, FLOATING GALLERY FRAMES & DOORSTEP
     // =========================================================================
     const textures = createStudioTextures();
     const textureLoader = new THREE.TextureLoader();
@@ -218,17 +244,12 @@ export const PrintToFrameHero: React.FC = () => {
 
     const framedRig = createFramedArtworkRig({
       artworkTexture: artworkTex,
-      woodMap: textures.woodMap,
-      woodBump: textures.woodBump,
-      goldMap: textures.goldMap,
-      goldBump: textures.goldBump,
+      frameFinishes: textures.frameFinishes,
       paperMap: textures.paperMap,
       paperBump: textures.paperBump,
       greenMap: textures.greenMap,
       greenBump: textures.greenBump,
       bubbleBump: textures.bubbleBump,
-      kraftMap: textures.kraftMap,
-      kraftBump: textures.kraftBump,
       paperWidth: FEATURED_ARTWORK.paperWidth,
       paperHeight: FEATURED_ARTWORK.paperHeight,
       artWidth: FEATURED_ARTWORK.artWidth,
@@ -238,12 +259,20 @@ export const PrintToFrameHero: React.FC = () => {
     });
     scene.add(framedRig.productGroup);
 
+    const floatingFramesRig = createFloatingFramesRig(textures.frameFinishes);
+    scene.add(floatingFramesRig.group);
+
     const doorstepRig = createDoorstepRig();
     scene.add(doorstepRig.group);
 
     // =========================================================================
-    // 4. SCROLL-DRIVEN CHOREOGRAPHY STATE (Always starts at Scene 1: 0.0)
+    // 5. RAYCASTER FOR INTERACTIVE BACKGROUND FLOATING 3D FRAMES + SCROLL STATE
     // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let floatingWeightLive = 0;
+    let appliedFrameId: FrameStyleId = DEFAULT_FRAME_STYLE_ID;
+
     const state = {
       progress: 0.0,
       mouseX: 0,
@@ -252,12 +281,45 @@ export const PrintToFrameHero: React.FC = () => {
       smoothMouseY: 0,
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      if (reduced) return;
-      state.mouseX = (e.clientX / window.innerWidth) * 2 - 1;
-      state.mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+    const pickFloatingFrame = (clientX: number, clientY: number): FrameStyleId | null => {
+      if (floatingWeightLive < 0.25) return null;
+      const rect = host.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(floatingFramesRig.pickTargets, true);
+      for (const hit of hits) {
+        const fid = hit.object.userData?.frameId as FrameStyleId | undefined;
+        if (fid) return fid;
+      }
+      return null;
     };
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (!reduced) {
+        state.mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+        state.mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+      }
+      const hitId = pickFloatingFrame(e.clientX, e.clientY);
+      if (hitId !== hoveredFrameIdRef.current) {
+        hoveredFrameIdRef.current = hitId;
+        setHoveredFrameId(hitId);
+        host.style.cursor = hitId ? "pointer" : "default";
+      }
+    };
+
+    const onCanvasClick = (e: MouseEvent) => {
+      const hitId = pickFloatingFrame(e.clientX, e.clientY);
+      if (hitId) {
+        selectedFrameIdRef.current = hitId;
+        setSelectedFrameId(hitId);
+        frameSwapBounceRef.current = 1.0;
+      }
+    };
+
+    window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+    host.addEventListener("click", onCanvasClick);
 
     let lastReportedPct = -1;
 
@@ -302,18 +364,18 @@ export const PrintToFrameHero: React.FC = () => {
     resizeObserver.observe(host);
 
     // =========================================================================
-    // 5. PER-FRAME 3D SCENE EVALUATOR (SCENES 1 -> 7)
+    // 6. PER-FRAME 3D SCENE EVALUATOR (SCENES 01 -> 09)
     // =========================================================================
     const clock = new THREE.Clock();
     let rafId = 0;
     let prevElapsed = 0;
     let doorstepSpinTime = 0;
 
-    const feedClipZLocal = printerRig.feedClipZ; // -0.32 (rear feed guide inside Canon cabinet)
-    const nozzleZLocal = printerRig.nozzleZ;     // +0.16 (active printhead nozzle X-axis)
-    const halfPaperH = FEATURED_ARTWORK.paperHeight / 2; // 1.11
-    const paperStartZ = feedClipZLocal - halfPaperH - 0.04; // -1.47 (completely concealed in Scene 1)
-    const paperExitZ = 0.46 + halfPaperH + 0.06; // +1.63 (fully cleared off front throat above basket)
+    const feedClipZLocal = printerRig.feedClipZ;
+    const nozzleZLocal = printerRig.nozzleZ;
+    const halfPaperH = FEATURED_ARTWORK.paperHeight / 2;
+    const paperStartZ = feedClipZLocal - halfPaperH - 0.04;
+    const paperExitZ = 0.46 + halfPaperH + 0.06;
 
     const renderFrame = () => {
       rafId = window.requestAnimationFrame(renderFrame);
@@ -322,40 +384,48 @@ export const PrintToFrameHero: React.FC = () => {
       prevElapsed = elapsed;
       const p = state.progress;
 
+      // Sync active frame texture/pattern immediately without scene teardown
+      if (appliedFrameId !== selectedFrameIdRef.current) {
+        appliedFrameId = selectedFrameIdRef.current;
+        framedRig.setFrameStyle(appliedFrameId);
+      }
+      if (frameSwapBounceRef.current > 0.001) {
+        frameSwapBounceRef.current = Math.max(0, frameSwapBounceRef.current - dt * 3.2);
+      }
+      const swapPulse = Math.sin(frameSwapBounceRef.current * Math.PI);
+
       // Smooth pointer parallax
       state.smoothMouseX = lerp(state.smoothMouseX, state.mouseX, 0.06);
       state.smoothMouseY = lerp(state.smoothMouseY, state.mouseY, 0.06);
       const parallaxX = reduced ? 0 : state.smoothMouseX * 0.09;
       const parallaxY = reduced ? 0 : state.smoothMouseY * 0.05;
 
-      // Continuous 10-stage scroll progress curves:
-      const s2Print = smoothstep(0.08, 0.21, p);        // 02: Print emerges from Canon PRO throat
-      const s3ZoomMove = smoothstep(0.21, 0.31, p);     // 03: Zooms & shifts right
-      const s4Walnut = smoothstep(0.31, 0.42, p);       // 04: 4 Walnut wood rails assemble
-      const s5WalnutOut = smoothstep(0.42, 0.48, p);    // 05a: Brown walnut rails retract cleanly
-      const s5Gold = smoothstep(0.45, 0.54, p);         // 05b: 4 Full 24k Gold rails assemble in place
-      const s6Rotate = smoothstep(0.54, 0.64, p);       // 06: 3D rotation to expose gold depth & rear cavity
-      const s7Backing = smoothstep(0.64, 0.72, p);      // 07: Green conservation backing panel inserts
-      const s8Glass = smoothstep(0.72, 0.80, p);        // 08: Return to front & UV museum glass seats in
-      const s9Packing = smoothstep(0.80, 0.91, p);      // 09: Bubble wrap -> slides into open crate -> flaps seal
-      const s10Doorstep = smoothstep(0.91, 0.985, p);  // 10: Parcel spins 360° & lands back on sunlit doorstep in backdrop
+      // Continuous 9-stage scroll progress curves:
+      const s2Print = smoothstep(0.08, 0.19, p);        // 02: Print emerges
+      const s3ZoomMove = smoothstep(0.19, 0.28, p);     // 03: Zooms & shifts right
+      const s4FrameIn = smoothstep(0.28, 0.365, p);     // 04a: Default frame locks onto print first
+      const s5Rotate = smoothstep(0.45, 0.56, p);       // 05: 3D rotation to expose bevel depth & rear cavity
+      const s6Backing = smoothstep(0.56, 0.65, p);      // 06: Green conservation backing panel inserts
+      const s7Glass = smoothstep(0.65, 0.74, p);        // 07: Return front & UV museum glass glides in
+      const s8Packing = smoothstep(0.74, 0.86, p);      // 08: Bubble wrap -> slides into honey-kraft crate -> seals
+      const s9Doorstep = smoothstep(0.86, 0.96, p);     // 09: Parcel spins 360° onto 3D house porch steps & stays delivered
 
-      // Live turntable rotation accumulates gently while user rests in Stage 10
-      if (s10Doorstep > 0.15 && !reduced) {
+      // Live turntable spin when parcel sits on doorstep (Stage 09)
+      if (s9Doorstep > 0.2 && !reduced) {
         doorstepSpinTime += dt;
       } else {
-        doorstepSpinTime = lerp(doorstepSpinTime, 0, 0.12);
+        doorstepSpinTime = lerp(doorstepSpinTime, 0, 0.14);
       }
 
-      // ── Idle Motion (active strictly in Scene 1 idle before feed begins)
-      const idleAmt = reduced ? 0 : (1 - smoothstep(0.01, 0.12, p));
+      // ── Idle Motion (Scene 1 before scroll begins)
+      const idleAmt = reduced ? 0 : 1 - smoothstep(0.01, 0.12, p);
       const idleFloatY = Math.sin(elapsed * 1.4) * 0.012 * idleAmt;
       const idleYaw = Math.sin(elapsed * 0.75) * 0.035 * idleAmt;
 
       // ── 1. PRINTER RIG TRANSFORM & PRINTHEAD CARRIAGE
       const printerDrop = easeOutCubic(s3ZoomMove);
       const printShiftX = easeOutCubic(smoothstep(0.08, 0.18, p)) * (layout.rightOffset * 0.72);
-      const printerBaseY = -0.22;
+      const printerBaseY = -0.36;
       printerRig.group.position.set(
         printShiftX + lerp(0, -1.65, printerDrop),
         printerBaseY + idleFloatY - printerDrop * 1.85,
@@ -367,20 +437,22 @@ export const PrintToFrameHero: React.FC = () => {
       printerRig.group.scale.setScalar(printerScale);
       printerRig.group.visible = printerDrop < 0.98;
 
-      // Shadow floor rests flush underneath the four swivel caster wheels
       shadowFloor.position.y = printerBaseY - 1.035 * layout.stageScale;
-      shadowFloorMat.opacity = 0.46 * (1 - printerDrop);
+      shadowFloorMat.opacity = 0.24 * (1 - printerDrop);
 
-      // Printhead carriage sweeps smoothly inside the 3-bay window during Stage 02 printing
       if (s2Print > 0.01 && s2Print < 0.99) {
         printerRig.carriage.position.x = reduced
-          ? lerp(-0.62, 0.50, (s2Print * 3) % 1)
+          ? lerp(-0.62, 0.5, (s2Print * 3) % 1)
           : -0.07 + Math.sin(p * 115.0) * 0.62;
         printerRig.bayLight.intensity = reduced
           ? 2.1
           : 2.2 + Math.sin(p * 180.0) * 0.35;
       } else {
-        printerRig.carriage.position.x = lerp(printerRig.carriage.position.x, -0.07 + Math.sin(elapsed * 1.1) * 0.14 * idleAmt, 0.1);
+        printerRig.carriage.position.x = lerp(
+          printerRig.carriage.position.x,
+          -0.07 + Math.sin(elapsed * 1.1) * 0.14 * idleAmt,
+          0.1
+        );
         printerRig.bayLight.intensity = 0.85 + idleAmt * 0.25;
       }
       printerRig.bayLight.position.x = printerRig.carriage.position.x;
@@ -400,87 +472,105 @@ export const PrintToFrameHero: React.FC = () => {
         clipPlaneZ: feedClipZLocal * layout.stageScale,
       });
 
-      // Product group transform across Stages 03 -> 10
+      // Product group transform across Stages 03 -> 09
       const zoomEase = easeOutCubic(s3ZoomMove);
-      const packLiftArc = Math.sin(clamp01((s9Packing - 0.16) / 0.78) * Math.PI) * (s9Packing > 0.16 && s9Packing < 0.95 ? 1 : 0);
-      const doorEase = easeOutCubic(s10Doorstep);
+      const packLiftArc =
+        Math.sin(clamp01((s8Packing - 0.16) / 0.78) * Math.PI) *
+        (s8Packing > 0.16 && s8Packing < 0.95 ? 1 : 0);
+      const doorEase = easeOutCubic(s9Doorstep);
       const slotAlignY = printerBaseY + printerRig.slotY * layout.stageScale;
-      const inspectShiftX = Math.sin(s6Rotate * Math.PI) * -0.18 * (layout.rightOffset > 0 ? 1 : 0);
-      const targetX = lerp(printShiftX, lerp(layout.rightOffset, layout.doorDestX, doorEase), zoomEase) + inspectShiftX;
+      const inspectShiftX = Math.sin(s5Rotate * Math.PI) * -0.18 * (layout.rightOffset > 0 ? 1 : 0);
+      const targetX =
+        lerp(printShiftX, lerp(layout.rightOffset, layout.doorDestX, doorEase), zoomEase) +
+        inspectShiftX;
       const flightHopY = Math.sin(doorEase * Math.PI) * 0.24;
       const destY = lerp(layout.productY, layout.doorDestY, doorEase) + flightHopY;
-      const targetY =
-        lerp(slotAlignY + idleFloatY, destY, zoomEase) -
-        packLiftArc * 0.36;
-      const targetZ = lerp(0, lerp(0.42, layout.doorDestZ, doorEase), zoomEase);
+      const targetY = lerp(slotAlignY + idleFloatY, destY, zoomEase) - packLiftArc * 0.36;
+      const targetZ = lerp(0, lerp(0.42, layout.doorDestZ, doorEase), zoomEase) + swapPulse * 0.09;
 
       const finalProductScale =
         lerp(layout.stageScale, layout.productScale, zoomEase) *
         lerp(1.0, 0.64, packLiftArc) *
-        lerp(1.0, layout.doorScaleMult, doorEase);
+        lerp(1.0, layout.doorScaleMult, doorEase) *
+        (1 + swapPulse * 0.045);
 
       framedRig.productGroup.position.set(targetX, targetY, targetZ);
       framedRig.productGroup.scale.setScalar(finalProductScale);
       framedRig.productGroup.rotation.z = 0;
 
-      // Paper upright reveal inside productGroup
       framedRig.paperGroup.position.set(0, 0, lerp(feedZ, 0, zoomEase));
       framedRig.paperGroup.rotation.x = lerp(-Math.PI / 2, 0, zoomEase);
       framedRig.paperGroup.rotation.y = 0;
       framedRig.paperGroup.visible = s2Print > 0.005 || s3ZoomMove > 0;
 
-      // ── 3. FOUR WALNUT RAILS (Stage 04, retract cleanly at Stage 05) -> FOUR GOLD RAILS (Stage 05+)
-      const walnutVisibleProgress = s5WalnutOut > 0.001 ? 1 - s5WalnutOut : s4Walnut;
-      animateRailSet(framedRig.rails, walnutVisibleProgress, 1.35, 0.45, 0);
-      animateRailSet(framedRig.goldRails, s5Gold, 1.35, 0.45, 0);
+      // ── 3. ONE UNIFIED FRAMING STEP (4 Mitered Rails — Default Walnut or Picked Pattern)
+      animateRailSet(framedRig.rails, s4FrameIn, 1.05, 0.35, 0);
 
-      // ── 4. 3D ROTATION ACROSS FRAMING, BACKING, BOX PACKING & DOORSTEP SPIN
-      const tiltOnWalnut = lerp(0, -0.18, easeOutCubic(s4Walnut));
-      const goldShimmerSweep = Math.sin(s5Gold * Math.PI) * 0.14;
-      const turnToBack = lerp(0, -2.30, smoothstep(0.0, 1.0, s6Rotate)); // Rear rabbet cavity
-      const slightPartialReturn = lerp(0, 0.22, smoothstep(0.0, 0.8, s7Backing));
-      const returnTo3QuarterForGlass = lerp(0, 1.76, smoothstep(0.0, 0.30, s8Glass));
-      const settleFrontAfterGlass = lerp(0, 0.28, smoothstep(0.78, 1.0, s8Glass));
+      // ── 4. FLOATING EMPTY 3D FRAMES (Arrive Left -> Center & Right -> Center AFTER hero frame locks in)
+      const stage4FloatWeight = smoothstep(0.365, 0.43, p) * (1 - smoothstep(0.45, 0.51, p));
+      floatingWeightLive = stage4FloatWeight;
+
+      floatingFramesRig.update({
+        weight: floatingWeightLive,
+        elapsed,
+        selectedId: selectedFrameIdRef.current,
+        hoveredId: hoveredFrameIdRef.current,
+        isCompact: layout.isCompact,
+        reducedMotion: reduced,
+      });
+
+      const doorAppear = smoothstep(0.86, 0.91, p);
+      const doorAppearEase = easeOutCubic(doorAppear);
+
+      // ── 5. 3D ROTATION ACROSS FRAMING, BACKING, BOX PACKING & DOORSTEP SPIN
+      const tiltOnFrame = lerp(0, -0.18, easeOutCubic(s4FrameIn));
+      const turnToBack = lerp(0, -2.3, smoothstep(0.0, 1.0, s5Rotate));
+      const slightPartialReturn = lerp(0, 0.22, smoothstep(0.0, 0.8, s6Backing));
+      const returnTo3QuarterForGlass = lerp(0, 1.76, smoothstep(0.0, 0.3, s7Glass));
+      const settleFrontAfterGlass = lerp(0, 0.32, smoothstep(0.78, 1.0, s7Glass));
       const returnToFrontForGlass = returnTo3QuarterForGlass + settleFrontAfterGlass;
-      // Rotate into crisp 3/4 view during box opening & insertion so interior depth stays readable
-      const boxInspectYaw = Math.sin(clamp01((s9Packing - 0.20) / 0.78) * Math.PI) * -0.44 * (s9Packing > 0.20 ? 1 : 0);
-      // Spin 360° while flying back onto the doorstep and settle at an isometric 3/4 corner angle (-0.66 rad)
-      const doorstepScrollSpin = easeOutCubic(s10Doorstep) * (Math.PI * 2) + lerp(0, -0.44, doorEase);
-      const doorstepLiveSpin = s10Doorstep * doorstepSpinTime * 0.42;
+
+      const boxInspectYaw =
+        Math.sin(clamp01((s8Packing - 0.2) / 0.78) * Math.PI) *
+        -0.44 *
+        (s8Packing > 0.2 ? 1 : 0);
+      const doorstepScrollSpin =
+        easeOutCubic(s9Doorstep) * (Math.PI * 2) + lerp(0, -0.44, easeOutCubic(s9Doorstep));
+      const doorstepLiveSpin = s9Doorstep * doorstepSpinTime * 0.42;
 
       framedRig.productGroup.rotation.y =
-        tiltOnWalnut +
-        goldShimmerSweep +
+        tiltOnFrame +
         turnToBack +
         slightPartialReturn +
         returnToFrontForGlass +
         boxInspectYaw +
         doorstepScrollSpin +
         doorstepLiveSpin +
+        swapPulse * 0.14 +
         parallaxX * 0.5;
 
       const xTiltInspect = lerp(
         0,
-        0.10,
-        Math.sin(clamp01(s6Rotate * 0.5 + (1 - s8Glass) * 0.5) * Math.PI) * (s6Rotate > 0 ? 1 : 0)
+        0.1,
+        Math.sin(clamp01(s5Rotate * 0.5 + (1 - s7Glass) * 0.5) * Math.PI) *
+          (s5Rotate > 0 ? 1 : 0)
       );
-      const boxTopViewTiltX = Math.sin(clamp01((s9Packing - 0.22) / 0.72) * Math.PI) * 0.30 * (s9Packing > 0.22 ? 1 : 0);
-      const finalFrontTiltX = 0;
+      const boxTopViewTiltX =
+        Math.sin(clamp01((s8Packing - 0.22) / 0.72) * Math.PI) *
+        0.3 *
+        (s8Packing > 0.22 ? 1 : 0);
       framedRig.productGroup.rotation.x =
-        (s6Rotate > 0 ? lerp(0.08, 0.0, smoothstep(0.0, 0.42, s8Glass)) * s6Rotate : 0) +
+        (s5Rotate > 0 ? lerp(0.08, 0.0, smoothstep(0.0, 0.42, s7Glass)) * s5Rotate : 0) +
         boxTopViewTiltX +
-        finalFrontTiltX +
         xTiltInspect * 0.25 +
         parallaxY * 0.3;
 
-      // ── 5. GREEN BACKING PANEL (Stage 07)
-      const showBacking = s7Backing > 0.005;
-      framedRig.backingGroup.visible = showBacking;
-      const backEase = easeOutCubic(s7Backing);
+      // ── 6. GREEN BACKING PANEL & UV MUSEUM GLASS GLAZING
+      framedRig.backingGroup.visible = s6Backing > 0.005;
+      const backEase = easeOutCubic(s6Backing);
       framedRig.backingGroup.position.set(0, 0, lerp(-1.25, -0.044, backEase));
 
-      // ── 6. UV MUSEUM GLASS GLAZING (Stage 08)
-      const glassInsert = smoothstep(0.14, 0.88, s8Glass);
+      const glassInsert = smoothstep(0.14, 0.88, s7Glass);
       framedRig.glassGroup.visible = glassInsert > 0.005;
       const glassEase = easeOutCubic(glassInsert);
       framedRig.glassGroup.position.set(
@@ -490,23 +580,23 @@ export const PrintToFrameHero: React.FC = () => {
       );
       framedRig.glassGroup.rotation.y = lerp(-0.12, 0, glassEase);
       framedRig.updateGlassSheen(
-        lerp(-0.42, 0.25, s8Glass) + Math.sin(elapsed * 0.8) * 0.08 * s10Doorstep,
+        lerp(-0.42, 0.25, s7Glass),
         0.78 + Math.sin(glassInsert * Math.PI) * 0.65
       );
 
-      // ── 7. STAGE 09: BUBBLE WRAP -> SLIDES INTO OPEN ART BOX -> FLAPS FOLD & SEAL
-      const wrapEase = easeOutCubic(smoothstep(0.0, 0.30, s9Packing));
-      const guardEase = easeOutCubic(smoothstep(0.10, 0.36, s9Packing));
-      const liftAboveBoxEase = easeOutCubic(smoothstep(0.22, 0.42, s9Packing));
-      const dropIntoBoxEase = clamp01((s9Packing - 0.40) / 0.40);
+      // ── 7. STAGE 08: BUBBLE WRAP -> SLIDES INTO OPEN ART BOX -> FLAPS FOLD & SEAL
+      const wrapEase = easeOutCubic(smoothstep(0.0, 0.3, s8Packing));
+      const guardEase = easeOutCubic(smoothstep(0.1, 0.36, s8Packing));
+      const liftAboveBoxEase = easeOutCubic(smoothstep(0.22, 0.42, s8Packing));
+      const dropIntoBoxEase = clamp01((s8Packing - 0.4) / 0.4);
       const dropSmooth = dropIntoBoxEase * dropIntoBoxEase * (3 - 2 * dropIntoBoxEase);
-      const dustFlapClose = easeOutCubic(smoothstep(0.76, 0.89, s9Packing));
-      const mainFlapClose = easeOutCubic(smoothstep(0.82, 0.95, s9Packing));
-      const boxAppearEase = easeOutCubic(smoothstep(0.24, 0.44, s9Packing));
-      const boxSealEase = easeOutCubic(smoothstep(0.90, 1.0, s9Packing));
+      const dustFlapClose = easeOutCubic(smoothstep(0.76, 0.89, s8Packing));
+      const mainFlapClose = easeOutCubic(smoothstep(0.82, 0.95, s8Packing));
+      const boxAppearEase = easeOutCubic(smoothstep(0.24, 0.44, s8Packing));
+      const boxSealEase = easeOutCubic(smoothstep(0.9, 1.0, s8Packing));
 
-      // Step 09a: Bubble wrap & kraft corner guards envelop the glass-glazed frame
-      framedRig.bubbleWrapGroup.visible = s9Packing > 0.005;
+      const showPackShell = s8Packing > 0.005;
+      framedRig.bubbleWrapGroup.visible = showPackShell;
       framedRig.bubbleWrapGroup.scale.set(
         lerp(1.14, 1.0, wrapEase),
         lerp(1.12, 1.0, wrapEase),
@@ -518,17 +608,16 @@ export const PrintToFrameHero: React.FC = () => {
         const sx = cg.userData.sx as number;
         const sy = cg.userData.sy as number;
         cg.position.set(bx + sx * 0.38 * (1 - guardEase), by + sy * 0.38 * (1 - guardEase), 0);
-        cg.visible = s9Packing > 0.08;
+        cg.visible = showPackShell && s8Packing > 0.08;
       });
 
-      // Step 09b: Wrapped frame hovers above rim then lowers linearly & clearly INTO open box
       const innerLiftY = lerp(0, 1.85, liftAboveBoxEase) * (1 - dropSmooth);
       framedRig.innerContentGroup.position.set(0, innerLiftY, 0);
       framedRig.innerContentGroup.visible = mainFlapClose < 0.96;
 
-      // Step 09c: Honey-kraft carton opens beneath, receives frame, folds flaps & seals into rounded parcel cube
       const box = framedRig.shippingBox;
-      box.group.visible = s9Packing > 0.22;
+      const boxShown = s8Packing > 0.22;
+      box.group.visible = boxShown;
       box.group.position.set(0, lerp(-1.35, 0, boxAppearEase), 0);
       const baseBoxScale = lerp(0.86, 1.0, boxAppearEase);
       box.group.scale.set(
@@ -542,16 +631,14 @@ export const PrintToFrameHero: React.FC = () => {
       box.frontFlapPivot.rotation.x = lerp(2.22, 0, mainFlapClose);
       box.backFlapPivot.rotation.x = lerp(-2.22, 0, mainFlapClose);
 
-      const useSealedCube = mainFlapClose >= 0.94 || s10Doorstep > 0.01;
+      const useSealedCube = mainFlapClose >= 0.94 || s9Doorstep > 0.01;
       box.openShellGroup.visible = !useSealedCube;
       box.sealedCubeGroup.visible = useSealedCube;
 
-      box.sealGroup.visible = boxSealEase > 0.02 || s10Doorstep > 0.01;
+      box.sealGroup.visible = boxShown && (boxSealEase > 0.02 || s9Doorstep > 0.01);
       box.sealGroup.position.set(0, lerp(0.16, 0, Math.max(boxSealEase, doorEase)), 0);
 
-      // ── 8. COMPLETE 3D ARCHITECTURAL HOUSE PORCH & LIGHTING (Stage 10)
-      const doorAppear = smoothstep(0.91, 0.965, p);
-      const doorAppearEase = easeOutCubic(doorAppear);
+      // ── 8. COMPLETE 3D ARCHITECTURAL HOUSE PORCH & LIGHTING (Stage 09)
       doorstepRig.group.visible = doorAppear > 0.005;
       doorstepRig.setReveal(doorAppear);
 
@@ -565,8 +652,8 @@ export const PrintToFrameHero: React.FC = () => {
       );
       doorstepRig.group.scale.setScalar(layout.doorSceneScale);
       const touchProximity = clamp01(1 - Math.max(0, destY - layout.doorDestY) / 0.42);
-      doorstepRig.groundShadowMat.opacity = 0.22 * doorEase * touchProximity;
-      doorstepRig.contactShadowMat.opacity = 0.88 * doorEase * (0.18 + 0.82 * touchProximity);
+      doorstepRig.groundShadowMat.opacity = 0.22 * doorAppear * touchProximity;
+      doorstepRig.contactShadowMat.opacity = 0.88 * doorAppear * (0.18 + 0.82 * touchProximity);
       doorstepRig.porchLight.intensity = 2.6 * doorAppear;
 
       // ── 9. CAMERA POSITION & TARGET LOOK
@@ -586,7 +673,7 @@ export const PrintToFrameHero: React.FC = () => {
       camera.position.set(camX, camY, finalCamZ);
       camera.lookAt(
         lerp(0, 0.06, camZoom),
-        lerp(-0.14, -0.02, camZoom) - feedPullback * 0.14 - lerp(0, 0.50, doorEase),
+        lerp(-0.14, -0.02, camZoom) - feedPullback * 0.14 - lerp(0, 0.5, doorEase),
         lerp(0.05, 0.0, camZoom) + feedPullback * 0.46
       );
 
@@ -596,17 +683,19 @@ export const PrintToFrameHero: React.FC = () => {
     renderFrame();
 
     // =========================================================================
-    // 6. CLEANUP ALL THREE.JS & GSAP / LENIS RESOURCES
+    // 7. CLEANUP ALL THREE.JS & GSAP / LENIS RESOURCES
     // =========================================================================
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      host.removeEventListener("click", onCanvasClick);
       resizeObserver.disconnect();
       trigger.kill();
       gsap.ticker.remove(onTick);
       if (lenis) lenis.destroy();
       printerRig.dispose();
       framedRig.dispose();
+      floatingFramesRig.dispose();
       doorstepRig.dispose();
       textures.disposeAll();
       artworkTex.dispose();
@@ -620,81 +709,92 @@ export const PrintToFrameHero: React.FC = () => {
     <section
       ref={sectionRef}
       aria-label="Scroll-driven 3D print to framed artwork showcase"
-      className="relative w-full h-screen overflow-hidden bg-[radial-gradient(circle_at_60%_38%,#1b1e28_0%,#0c0d12_58%,#06070a_100%)] text-white select-none"
+      className="relative w-full h-screen overflow-hidden bg-[radial-gradient(circle_at_64%_42%,#ffffff_0%,#faf5ef_46%,#f3e6e2_80%,#ebd4ce_100%)] text-zinc-900 select-none"
     >
-      {/* Subtle studio ambient vignette & grid sheen */}
+      {/* Warm Crimson Studio Aura & Architectural Dot Matrix */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-30"
+        className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.06) 1px, transparent 0)",
-          backgroundSize: "36px 36px",
+            "radial-gradient(circle at 66% 48%, rgba(220, 38, 38, 0.14) 0%, rgba(185, 28, 28, 0.05) 38%, transparent 72%)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, rgba(185, 28, 28, 0.14) 1px, transparent 0)",
+          backgroundSize: "34px 34px",
         }}
       />
 
       {/* Full-Viewport Interactive Three.js WebGL Stage */}
       <div
         ref={canvasHostRef}
-        className="absolute inset-0 w-full h-full z-10 pointer-events-none"
+        className="absolute inset-0 w-full h-full z-10 pointer-events-auto"
       />
 
-      {/* Stage 10 Studio Perimeter Vignette (softly frames the 3D porch into obsidian HUD edges) */}
-      <div
-        className="pointer-events-none absolute inset-0 z-[15] transition-opacity duration-300"
-        style={{
-          opacity: smoothstep(0.91, 0.965, scrollProgress),
-        }}
-      >
-        <div className="hidden md:block absolute inset-y-0 left-0 w-[44%] bg-gradient-to-r from-[#06070a] via-[#06070a]/72 to-transparent" />
-        <div className="hidden md:block absolute inset-y-0 right-0 w-44 bg-gradient-to-l from-[#06070a] via-[#06070a]/65 to-transparent" />
-        <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#06070a]/85 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-36 md:h-24 bg-gradient-to-t from-[#06070a] via-[#06070a]/70 to-transparent" />
-      </div>
+      {/* Floating 3D Frame Hover Tooltip Pill */}
+      {hoveredFrameMeta && isFrameStudioStep && (
+        <div className="pointer-events-none fixed top-20 right-6 z-40 hidden md:flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#fffcf9]/95 border border-red-600/35 shadow-lg backdrop-blur-md">
+          <span
+            className="w-3.5 h-3.5 rounded-full border border-black/15"
+            style={{ backgroundColor: hoveredFrameMeta.swatchHex }}
+          />
+          <span className="text-[11px] font-mono text-zinc-800">
+            Click to apply <strong className="text-red-700">{hoveredFrameMeta.name}</strong>
+          </span>
+        </div>
+      )}
 
-      {/* Scene 1 — Top Center Editorial Header (fades smoothly as scroll begins) */}
+      {/* Scene 1 — Top Center Editorial Header (fades cleanly as scroll begins) */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-20 sm:top-16 z-20 flex flex-col items-center text-center px-5 sm:px-6 transition-all duration-500"
+        className="pointer-events-none absolute inset-x-0 top-16 sm:top-14 z-20 flex flex-col items-center text-center px-5 sm:px-6 transition-all duration-500"
         style={{
           opacity: clamp01(1 - scrollProgress * 9),
           transform: prefersReducedMotion ? "none" : `translateY(${scrollProgress * -40}px)`,
         }}
       >
-        <span className="text-[10px] md:text-xs font-mono tracking-[0.28em] uppercase text-red-400 mb-1.5">
-          ATELIER PRINT &amp; FRAMING STUDIO
+        <span className="text-[10px] md:text-xs font-mono tracking-[0.28em] uppercase text-red-600 font-semibold mb-1">
+          CLICKEDART PRINT &amp; FRAMING STUDIO
         </span>
-        <h1 className="text-2xl md:text-4xl lg:text-5xl font-bold tracking-tight text-white max-w-2xl leading-[1.08]">
-          From Studio Pigment <span className="text-zinc-400">to Gallery Frame</span>
+        <h1 className="text-2xl md:text-4xl font-bold tracking-tight text-zinc-900 max-w-2xl leading-[1.08]">
+          From Studio Pigment <span className="text-red-600">to Gallery Frame</span>
         </h1>
-        <p className="mt-2 text-xs md:text-sm text-zinc-400 max-w-lg">
-          Scroll to print {FEATURED_ARTWORK.title}, assemble the mitered walnut frame, and seal the archival green backing board.
+        <p className="mt-1.5 text-xs md:text-sm text-zinc-600 max-w-xl">
+          Scroll to print {FEATURED_ARTWORK.title}, explore floating 3D frames, pack for doorstep delivery, and choose your finish.
         </p>
       </div>
 
-      {/* Bottom Scroll Prompt (Scene 1 only, hovers neatly above interactive stage dock) */}
+      {/* Bottom Scroll Prompt (Scene 1 only, above interactive stage dock) */}
       <div
         className="pointer-events-none absolute bottom-16 sm:bottom-20 inset-x-0 z-20 flex flex-col items-center gap-1.5 transition-opacity duration-300"
         style={{
           opacity: clamp01(1 - scrollProgress * 12),
         }}
       >
-        <div className="w-5 h-7 rounded-full border border-zinc-600 flex items-start justify-center p-1">
-          <span className={`w-1 h-1.5 rounded-full bg-red-400 ${prefersReducedMotion ? "" : "animate-bounce"}`} />
+        <div className="w-5 h-7 rounded-full border border-red-900/30 bg-white/70 flex items-start justify-center p-1">
+          <span
+            className={`w-1 h-1.5 rounded-full bg-red-600 ${
+              prefersReducedMotion ? "" : "animate-bounce"
+            }`}
+          />
         </div>
-        <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-400">
+        <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-600">
           Scroll or pick a stage below
         </span>
       </div>
 
-      {/* Scenes 2–7 — Left-Aligned Editorial Narrative Overlay (compact card above mobile dock) */}
+      {/* Scenes 2–9 — Left-Aligned Editorial Card + Live Pattern Frame Chooser */}
       <div
-        className="pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-16 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-16 md:right-auto md:max-w-md transition-all duration-300"
+        className="pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-14 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-16 md:right-auto md:max-w-md transition-all duration-300"
         style={{
           opacity: scrollProgress >= 0.08 ? clamp01((scrollProgress - 0.06) * 14) : 0,
         }}
       >
-        <div className="p-4 md:p-7 rounded-2xl bg-black/55 md:bg-black/40 backdrop-blur-md border border-white/10 shadow-2xl">
-          <div className="flex items-center justify-between gap-4 mb-1.5 md:mb-2">
-            <span className="text-[10px] md:text-xs font-mono tracking-[0.22em] uppercase text-red-400 font-semibold">
+        <div className="pointer-events-auto p-3 md:p-6 rounded-xl md:rounded-2xl bg-[#fffcf8]/90 backdrop-blur-md border border-red-900/15 shadow-[0_24px_60px_-15px_rgba(153,27,27,0.16)]">
+          <div className="flex items-center justify-between gap-4 mb-1">
+            <span className="text-[9.5px] md:text-xs font-mono tracking-[0.2em] uppercase text-red-600 font-semibold">
               {activeScene.eyebrow}
             </span>
             <span className="text-[10px] font-mono text-zinc-500">
@@ -702,62 +802,104 @@ export const PrintToFrameHero: React.FC = () => {
             </span>
           </div>
 
-          <h2 className="text-lg sm:text-xl md:text-3xl font-bold tracking-tight text-white leading-tight">
+          <h2 className="text-base sm:text-xl md:text-2xl font-bold tracking-tight text-zinc-900 leading-tight">
             {activeScene.title}
           </h2>
-          <p className="mt-1.5 md:mt-2.5 text-xs md:text-sm text-zinc-300 leading-relaxed">
+          <p className="mt-1 md:mt-1.5 text-[11px] md:text-sm text-zinc-600 leading-snug md:leading-relaxed line-clamp-2 md:line-clamp-none">
             {activeScene.description}
           </p>
 
-          {/* Compact Specification Table (updates live with dual-frame, glazing & transit status) */}
-          <div className="mt-3 md:mt-4 pt-3 md:pt-4 border-t border-white/10 grid grid-cols-2 gap-x-4 gap-y-1.5 md:gap-y-2 text-[10px] md:text-[11px] font-mono">
+          {/* Compact Specification Table */}
+          <div className="mt-2 pt-2 md:mt-3 md:pt-3 border-t border-red-900/10 grid grid-cols-2 gap-x-3 md:gap-x-4 gap-y-1 md:gap-y-1.5 text-[10px] md:text-[11px] font-mono">
             <div>
-              <span className="text-zinc-500 block text-[9px] uppercase">Artwork</span>
-              <span className="text-zinc-200">{FEATURED_ARTWORK.title}</span>
+              <span className="text-zinc-500 block text-[8.5px] md:text-[9px] uppercase">Artwork</span>
+              <span className="text-zinc-900 font-medium">{FEATURED_ARTWORK.title}</span>
             </div>
             <div>
-              <span className="text-zinc-500 block text-[9px] uppercase">Joinery</span>
-              <span className={scrollProgress >= 0.43 ? "text-amber-300" : "text-zinc-200"}>
-                {scrollProgress >= 0.43 ? "24k Brushed Gold" : "Natural Walnut Wood"}
-              </span>
+              <span className="text-zinc-500 block text-[8.5px] md:text-[9px] uppercase">Frame Finish</span>
+              <span className="text-red-700 font-semibold">{selectedFrameMeta.name}</span>
             </div>
-            <div>
+            <div className="hidden md:block">
               <span className="text-zinc-500 block text-[9px] uppercase">Glazing</span>
-              <span className={scrollProgress >= 0.72 ? "text-cyan-300" : "text-zinc-200"}>
-                {scrollProgress >= 0.72 ? "UV Museum Glass" : FEATURED_ARTWORK.dimensions}
+              <span className={scrollProgress >= 0.65 ? "text-teal-700 font-medium" : "text-zinc-800"}>
+                {scrollProgress >= 0.65 ? "UV Museum Glass" : FEATURED_ARTWORK.dimensions}
               </span>
             </div>
-            <div>
-              <span className="text-zinc-500 block text-[9px] uppercase">Protection</span>
-              <span className="text-emerald-400">
-                {scrollProgress >= 0.91
-                  ? "Sealed Box Delivered"
-                  : scrollProgress >= 0.85
-                    ? "Corrugated Art Crate"
-                    : scrollProgress >= 0.80
-                      ? "Honeycomb Bubble Wrap"
-                      : "Green Acid-Free Seal"}
+            <div className="hidden md:block">
+              <span className="text-zinc-500 block text-[9px] uppercase">Status</span>
+              <span className="text-emerald-700 font-medium">
+                {scrollProgress >= 0.86
+                  ? "Doorstep Delivered"
+                  : scrollProgress >= 0.74
+                    ? "Honeycomb Box Crate"
+                    : "Green Acid-Free Seal"}
               </span>
             </div>
           </div>
 
-          {/* Stage 10 Final Delivery CTAs */}
+          {/* Interactive ClickedArt Patterned Frame Swatch Selector (Stage 04) */}
+          {isFrameStudioStep && (
+            <div className="mt-2 pt-2 md:mt-3 md:pt-3 border-t border-red-900/10">
+              <div className="flex items-center justify-between mb-1.5 md:mb-2">
+                <span className="text-[9px] md:text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                  Patterned 3D Frames <span className="hidden sm:inline">(or click in scene)</span>
+                </span>
+                <span className="text-[9px] md:text-[10px] font-mono text-red-600 truncate max-w-[130px] md:max-w-[145px]">
+                  {selectedFrameMeta.patternLabel}
+                </span>
+              </div>
+              <div className="grid grid-cols-6 gap-1 md:gap-1.5">
+                {FRAME_CATALOG.map((item) => {
+                  const active = item.id === selectedFrameId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectFrame(item.id)}
+                      aria-pressed={active}
+                      aria-label={`Select frame ${item.name}`}
+                      title={`${item.name} — ${item.patternLabel}`}
+                      className={`group flex flex-col items-center gap-0.5 md:gap-1 p-1 md:p-1.5 rounded-lg md:rounded-xl border transition-colors duration-100 cursor-pointer ${
+                        active
+                          ? "border-red-600 bg-red-50/90 ring-2 ring-red-600/20 shadow-sm"
+                          : "border-zinc-200 bg-white/80 hover:border-red-300 hover:bg-red-50/40"
+                      }`}
+                    >
+                      <span
+                        className="w-5 h-5 md:w-6 md:h-6 rounded-md border border-black/15 shadow-inner block relative overflow-hidden"
+                        style={{
+                          background: item.accentHex
+                            ? `linear-gradient(135deg, ${item.swatchHex} 60%, ${item.accentHex} 100%)`
+                            : item.swatchHex,
+                        }}
+                      />
+                      <span className="text-[8px] md:text-[9px] font-mono text-zinc-700 leading-none truncate w-full text-center">
+                        {item.name.split(" ").pop()}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Final Stage Store CTAs (Doorstep Delivery Step 09) */}
           <div
-            className="mt-3.5 md:mt-5 flex flex-wrap items-center gap-2 md:gap-2.5 transition-all duration-300"
+            className="mt-2.5 md:mt-3.5 flex flex-wrap items-center gap-1.5 md:gap-2 transition-all duration-300"
             style={{
-              opacity: scrollProgress > 0.88 ? 1 : 0,
-              pointerEvents: scrollProgress > 0.88 ? "auto" : "none",
+              opacity: scrollProgress >= 0.86 ? 1 : 0,
+              pointerEvents: scrollProgress >= 0.86 ? "auto" : "none",
             }}
           >
             <Link
               href="/lucknow"
-              className="px-4 py-2 rounded-full bg-red-500 hover:bg-red-400 text-white text-xs font-mono tracking-wider transition-colors"
+              className="px-3 py-1.5 md:px-3.5 md:py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] md:text-xs font-mono tracking-wider transition-colors"
             >
               Visit Lucknow Store →
             </Link>
             <Link
               href="/perspective-zoom"
-              className="px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-mono tracking-wider transition-colors"
+              className="px-3 py-1.5 md:px-3.5 md:py-2 rounded-full bg-white hover:bg-red-50 border border-red-900/20 text-zinc-800 text-[11px] md:text-xs font-mono tracking-wider transition-colors"
             >
               Browse Artworks
             </Link>
@@ -765,11 +907,11 @@ export const PrintToFrameHero: React.FC = () => {
         </div>
       </div>
 
-      {/* Interactive 01–10 Stage Scrubber Dock */}
+      {/* Interactive 01–09 Stage Scrubber Dock (Red & Off-White Pill Chrome) */}
       <div className="pointer-events-none absolute bottom-3 sm:bottom-5 inset-x-2 sm:inset-x-3 z-30 flex justify-center">
         <nav
           aria-label="3D Animation Stages"
-          className="pointer-events-auto flex items-center gap-0.5 sm:gap-1 p-1 rounded-full bg-black/75 border border-white/10 backdrop-blur-md shadow-2xl max-w-full overflow-x-auto"
+          className="pointer-events-auto flex items-center gap-0.5 sm:gap-1 p-1 rounded-full bg-[#fffcf8]/90 border border-red-900/15 backdrop-blur-md shadow-[0_10px_30px_rgba(127,29,29,0.14)] max-w-full overflow-x-auto"
         >
           {PRINT_TO_FRAME_SCENES.map((sceneItem, idx) => {
             const isCurrent = idx === activeSceneIndex;
@@ -782,13 +924,18 @@ export const PrintToFrameHero: React.FC = () => {
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`Jump to ${sceneItem.shortLabel}`}
                 title={sceneItem.shortLabel}
-                className={`whitespace-nowrap px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-[9.5px] sm:text-[11px] font-mono transition-all duration-200 cursor-pointer flex items-center gap-1 ${isCurrent
-                  ? "bg-zinc-800 text-white font-semibold border border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.28)]"
-                  : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/80 border border-transparent"
-                  }`}
+                className={`whitespace-nowrap px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-[9.5px] sm:text-[11px] font-mono transition-colors duration-75 cursor-pointer flex items-center gap-1 ${
+                  isCurrent
+                    ? "bg-red-600 text-white font-semibold border border-red-700/40 shadow-[0_4px_14px_rgba(220,38,38,0.32)]"
+                    : "bg-transparent text-zinc-600 hover:text-red-700 hover:bg-red-50 border border-transparent"
+                }`}
               >
-                <span className={isCurrent ? "text-red-400" : "text-zinc-500"}>{stageNum}</span>
-                <span className={isCurrent ? "inline" : "hidden xl:inline"}>{sceneItem.dockLabel}</span>
+                <span className={`transition-colors duration-75 ${isCurrent ? "text-red-100" : "text-zinc-400"}`}>
+                  {stageNum}
+                </span>
+                <span className={`transition-colors duration-75 ${isCurrent ? "inline" : "hidden xl:inline"}`}>
+                  {sceneItem.dockLabel}
+                </span>
               </button>
             );
           })}
@@ -809,20 +956,22 @@ export const PrintToFrameHero: React.FC = () => {
               className="group flex items-center gap-2 py-0.5 cursor-pointer"
             >
               <span
-                className={`text-[10px] font-mono tracking-wide px-2 py-0.5 rounded bg-black/75 border border-white/10 transition-all duration-200 ${isCurrent
-                  ? "opacity-100 text-white translate-x-0"
-                  : "opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-zinc-300"
-                  }`}
+                className={`text-[10px] font-mono tracking-wide px-2 py-0.5 rounded bg-[#fffcf8]/92 border border-red-900/15 shadow-sm transition-all duration-200 ${
+                  isCurrent
+                    ? "opacity-100 text-red-700 font-semibold translate-x-0"
+                    : "opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-zinc-700"
+                }`}
               >
                 {sceneItem.shortLabel}
               </span>
               <span
-                className={`w-1.5 rounded-full transition-all duration-300 block ${isCurrent
-                  ? "h-6 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]"
-                  : isDone
-                    ? "h-2 bg-zinc-400 group-hover:bg-zinc-200"
-                    : "h-2 bg-zinc-700 group-hover:bg-zinc-400"
-                  }`}
+                className={`w-1.5 rounded-full transition-all duration-300 block ${
+                  isCurrent
+                    ? "h-6 bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
+                    : isDone
+                      ? "h-2 bg-red-300 group-hover:bg-red-500"
+                      : "h-2 bg-zinc-300 group-hover:bg-red-400"
+                }`}
               />
             </button>
           );

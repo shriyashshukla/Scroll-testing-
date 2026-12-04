@@ -1,10 +1,22 @@
 import * as THREE from "three";
+import type { FrameStyleId } from "./config";
+
+export interface FrameFinishTextureSpec {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  bumpScale: number;
+  roughness: number;
+  metalness: number;
+  emissive: number;
+  emissiveIntensity: number;
+}
 
 export interface GeneratedTextureSet {
   woodMap: THREE.CanvasTexture;
   woodBump: THREE.CanvasTexture;
   goldMap: THREE.CanvasTexture;
   goldBump: THREE.CanvasTexture;
+  frameFinishes: Record<FrameStyleId, FrameFinishTextureSpec>;
   paperMap: THREE.CanvasTexture;
   paperBump: THREE.CanvasTexture;
   greenMap: THREE.CanvasTexture;
@@ -324,11 +336,220 @@ export function createStudioTextures(): GeneratedTextureSet {
   kraftBump.wrapS = THREE.RepeatWrapping;
   kraftBump.wrapT = THREE.RepeatWrapping;
 
+  // 9. CLICKEDART-INSPIRED PATTERNED MOULDING FINISHES (6 distinct styles)
+  const makePatternTexture = (
+    painter: (cCtx: CanvasRenderingContext2D, bCtx: CanvasRenderingContext2D) => void
+  ): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } => {
+    const [colC, cCtx] = makeCanvas(256, 256);
+    const [bmpC, bCtx] = makeCanvas(256, 256);
+    cCtx.fillStyle = "#888888";
+    cCtx.fillRect(0, 0, 256, 256);
+    bCtx.fillStyle = "#808080";
+    bCtx.fillRect(0, 0, 256, 256);
+    painter(cCtx, bCtx);
+
+    const map = new THREE.CanvasTexture(colC);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+
+    const bumpMap = new THREE.CanvasTexture(bmpC);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    return { map, bumpMap };
+  };
+
+  // Ornate Carved Filigree Gold (enhances brushed gold with geometric key-scroll diamonds)
+  const ornateGold = makePatternTexture((c, b) => {
+    c.drawImage(goldCanvas, 0, 0);
+    b.drawImage(goldBumpCanvas, 0, 0);
+    // Repeated diamond filigree carvings across tiles so bevel UVs capture crisp gold relief
+    c.strokeStyle = "rgba(130, 88, 12, 0.55)";
+    c.lineWidth = 3;
+    b.strokeStyle = "rgba(42, 42, 42, 0.72)";
+    b.lineWidth = 3;
+    for (let row = 16; row < 256; row += 32) {
+      c.beginPath();
+      c.moveTo(0, row - 10);
+      c.lineTo(256, row - 10);
+      c.moveTo(0, row + 10);
+      c.lineTo(256, row + 10);
+      c.stroke();
+
+      b.beginPath();
+      b.moveTo(0, row - 10);
+      b.lineTo(256, row - 10);
+      b.moveTo(0, row + 10);
+      b.lineTo(256, row + 10);
+      b.stroke();
+
+      for (let col = 16; col < 256; col += 32) {
+        c.fillStyle = "#fff1b8";
+        b.fillStyle = "#e8e8e8";
+        c.beginPath();
+        c.moveTo(col, row - 6);
+        c.lineTo(col + 7, row);
+        c.lineTo(col, row + 6);
+        c.lineTo(col - 7, row);
+        c.closePath();
+        c.fill();
+
+        b.beginPath();
+        b.moveTo(col, row - 6);
+        b.lineTo(col + 7, row);
+        b.lineTo(col, row + 6);
+        b.lineTo(col - 7, row);
+        b.closePath();
+        b.fill();
+      }
+    }
+  });
+
+  // ClickedArt Matte Black Floater (micro-pebbled anodized obsidian + satin bevel edge)
+  const blackFloater = makePatternTexture((c, b) => {
+    c.fillStyle = "#19191e";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      const band = (y % 64 < 6) ? 18 : 0;
+      const n = Math.round((hash2d(y, 71) - 0.5) * 8);
+      c.fillStyle = `rgb(${24 + band + n},${24 + band + n},${29 + band + n})`;
+      c.fillRect(0, y, 256, 2);
+      b.fillStyle = band > 0 ? "#c8c8c8" : `rgb(${124 + n},${124 + n},${124 + n})`;
+      b.fillRect(0, y, 256, 2);
+    }
+    for (let i = 0; i < 1800; i++) {
+      const px = hash2d(i, 12) * 256;
+      const py = hash2d(i, 44) * 256;
+      b.fillStyle = i % 2 === 0 ? "rgba(165,165,165,0.22)" : "rgba(80,80,80,0.25)";
+      b.fillRect(px, py, 2, 2);
+    }
+  });
+
+  // Crimson Rosewood Lacquer (rich red mahogany woodgrain with carved fluted bead channels)
+  const crimsonTeak = makePatternTexture((c, b) => {
+    for (let y = 0; y < 256; y++) {
+      const rib = Math.sin((y % 32) * (Math.PI / 32));
+      const wave = Math.sin(y * 0.09) * 0.5 + (hash2d(y, 5) - 0.5) * 0.35;
+      const r = Math.round(126 + wave * 34 + rib * 24);
+      const g = Math.round(24 + wave * 12 + rib * 10);
+      const bl = Math.round(30 + wave * 14 + rib * 12);
+      c.fillStyle = `rgb(${r},${g},${bl})`;
+      c.fillRect(0, y, 256, 1);
+
+      const bv = Math.round(88 + rib * 72 + wave * 14);
+      b.fillStyle = `rgb(${bv},${bv},${bv})`;
+      b.fillRect(0, y, 256, 1);
+    }
+    for (let i = 0; i < 420; i++) {
+      c.fillStyle = "rgba(42, 6, 10, 0.30)";
+      c.fillRect(hash2d(i, 21) * 256, hash2d(i, 61) * 256, 14 + hash2d(i, 81) * 32, 1.2);
+    }
+  });
+
+  // Off-White Gallery Oak (chalky alabaster oak grain + warm champagne fillet stripes)
+  const ivoryOak = makePatternTexture((c, b) => {
+    for (let y = 0; y < 256; y++) {
+      const isFillet = y % 64 < 6;
+      if (isFillet) {
+        c.fillStyle = "#d9ba73";
+        c.fillRect(0, y, 256, 1);
+        b.fillStyle = "#dadada";
+        b.fillRect(0, y, 256, 1);
+      } else {
+        const wave = Math.sin(y * 0.11) * 0.45 + (hash2d(y, 19) - 0.5) * 0.35;
+        const r = Math.round(237 + wave * 14);
+        const g = Math.round(230 + wave * 14);
+        const bl = Math.round(218 + wave * 15);
+        c.fillStyle = `rgb(${r},${g},${bl})`;
+        c.fillRect(0, y, 256, 1);
+
+        const bv = Math.round(122 + wave * 28);
+        b.fillStyle = `rgb(${bv},${bv},${bv})`;
+        b.fillRect(0, y, 256, 1);
+      }
+    }
+  });
+
+  // Brushed Architectural Silver Fluted (parallel metallic flutes)
+  const silverFluted = makePatternTexture((c, b) => {
+    for (let y = 0; y < 256; y++) {
+      const flute = Math.sin((y % 24) * ((Math.PI * 2) / 24));
+      const brush = (hash2d(y, 93) - 0.5) * 14;
+      const base = Math.round(196 + flute * 34 + brush);
+      const clamp = (v: number) => Math.max(40, Math.min(248, v));
+      c.fillStyle = `rgb(${clamp(base)},${clamp(base + 3)},${clamp(base + 8)})`;
+      c.fillRect(0, y, 256, 1);
+
+      const bv = clamp(Math.round(128 + flute * 82));
+      b.fillStyle = `rgb(${bv},${bv},${bv})`;
+      b.fillRect(0, y, 256, 1);
+    }
+  });
+
+  const frameFinishes: Record<FrameStyleId, FrameFinishTextureSpec> = {
+    walnut: {
+      map: woodMap,
+      bumpMap: woodBump,
+      bumpScale: 0.012,
+      roughness: 0.44,
+      metalness: 0.08,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    },
+    gold: {
+      map: ornateGold.map,
+      bumpMap: ornateGold.bumpMap,
+      bumpScale: 0.014,
+      roughness: 0.24,
+      metalness: 0.68,
+      emissive: 0x5c4206,
+      emissiveIntensity: 0.2,
+    },
+    "black-floater": {
+      map: blackFloater.map,
+      bumpMap: blackFloater.bumpMap,
+      bumpScale: 0.008,
+      roughness: 0.54,
+      metalness: 0.18,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    },
+    "crimson-teak": {
+      map: crimsonTeak.map,
+      bumpMap: crimsonTeak.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.34,
+      metalness: 0.1,
+      emissive: 0x240407,
+      emissiveIntensity: 0.12,
+    },
+    "ivory-oak": {
+      map: ivoryOak.map,
+      bumpMap: ivoryOak.bumpMap,
+      bumpScale: 0.009,
+      roughness: 0.58,
+      metalness: 0.05,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    },
+    "silver-fluted": {
+      map: silverFluted.map,
+      bumpMap: silverFluted.bumpMap,
+      bumpScale: 0.016,
+      roughness: 0.24,
+      metalness: 0.78,
+      emissive: 0x0f172a,
+      emissiveIntensity: 0.08,
+    },
+  };
+
   return {
     woodMap,
     woodBump,
-    goldMap,
-    goldBump,
+    goldMap: ornateGold.map,
+    goldBump: ornateGold.bumpMap,
+    frameFinishes,
     paperMap,
     paperBump,
     greenMap,
@@ -343,6 +564,16 @@ export function createStudioTextures(): GeneratedTextureSet {
       woodBump.dispose();
       goldMap.dispose();
       goldBump.dispose();
+      ornateGold.map.dispose();
+      ornateGold.bumpMap.dispose();
+      blackFloater.map.dispose();
+      blackFloater.bumpMap.dispose();
+      crimsonTeak.map.dispose();
+      crimsonTeak.bumpMap.dispose();
+      ivoryOak.map.dispose();
+      ivoryOak.bumpMap.dispose();
+      silverFluted.map.dispose();
+      silverFluted.bumpMap.dispose();
       paperMap.dispose();
       paperBump.dispose();
       greenMap.dispose();

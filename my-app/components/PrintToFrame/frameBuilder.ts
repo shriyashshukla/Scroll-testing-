@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import type { FrameStyleId } from "./config";
+import type { FrameFinishTextureSpec } from "./textures";
 
 export interface MiteredRailSet {
   top: THREE.Mesh;
@@ -34,10 +36,10 @@ export interface PrintedArtworkRig {
     clipActive: boolean;
     clipPlaneZ: number;
   }) => void;
-  /** 4 Mitered Natural Walnut Frame Rails */
+  /** 4 Active Mitered Frame Rails */
   rails: MiteredRailSet;
-  /** 4 Mitered 24k Brushed Gold Outer Gallery Rails */
-  goldRails: MiteredRailSet;
+  /** Switch active 4 mitered rails live to any ClickedArt pattern/finish */
+  setFrameStyle: (styleId: FrameStyleId) => void;
   /** Physical Green Conservation Backing Panel + brass turn-clips & hanger */
   backingGroup: THREE.Group;
   /** UV Tempered Anti-Reflective Museum Glass Pane with internal optical sheen */
@@ -164,7 +166,7 @@ function createMiteredRailGeometry(
 }
 
 /** Shared helper that builds a 4-rail mitered set cleanly without code duplication. */
-function buildMiteredRailSet(
+export function buildMiteredRailSet(
   openingW: number,
   openingH: number,
   railW: number,
@@ -172,7 +174,8 @@ function buildMiteredRailSet(
   material: THREE.Material,
   parent: THREE.Group,
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
-  zOffset = 0
+  zOffset = 0,
+  initiallyVisible = false
 ): MiteredRailSet {
   const make = (dir: "top" | "bottom" | "left" | "right") => {
     const mesh = new THREE.Mesh(
@@ -182,7 +185,7 @@ function buildMiteredRailSet(
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.position.z = zOffset;
-    mesh.visible = false;
+    mesh.visible = initiallyVisible;
     parent.add(mesh);
     return mesh;
   };
@@ -196,17 +199,12 @@ function buildMiteredRailSet(
 
 export interface FrameBuildParams {
   artworkTexture: THREE.Texture;
-  woodMap: THREE.Texture;
-  woodBump: THREE.Texture;
-  goldMap: THREE.Texture;
-  goldBump: THREE.Texture;
+  frameFinishes: Record<FrameStyleId, FrameFinishTextureSpec>;
   paperMap: THREE.Texture;
   paperBump: THREE.Texture;
   greenMap: THREE.Texture;
   greenBump: THREE.Texture;
   bubbleBump: THREE.Texture;
-  kraftMap: THREE.Texture;
-  kraftBump: THREE.Texture;
   paperWidth: number;
   paperHeight: number;
   artWidth: number;
@@ -217,24 +215,19 @@ export interface FrameBuildParams {
 
 /**
  * Creates the full framed artwork rig:
- * cotton-rag print sheet -> walnut / 24k gold 45° mitered rails
+ * cotton-rag print sheet -> swappable ClickedArt 45° mitered frame rails
  * -> conservation green backing panel -> UV museum glass glazing
- * -> honeycomb 3D bubble wrap + corner shields -> corrugated art shipping crate.
+ * -> honeycomb 3D bubble wrap + corner shields -> sealed honey-kraft shipping parcel.
  */
 export function createFramedArtworkRig(params: FrameBuildParams): PrintedArtworkRig {
   const {
     artworkTexture,
-    woodMap,
-    woodBump,
-    goldMap,
-    goldBump,
+    frameFinishes,
     paperMap,
     paperBump,
     greenMap,
     greenBump,
     bubbleBump,
-    kraftMap,
-    kraftBump,
     paperWidth,
     paperHeight,
     artWidth,
@@ -395,55 +388,45 @@ export function createFramedArtworkRig(params: FrameBuildParams): PrintedArtwork
   };
 
   // =========================================================================
-  // 2. FOUR MITERED WALNUT FRAME RAILS (Scene 4)
+  // 2. FOUR SWAPPABLE MITERED FRAME RAILS (Scene 4 & Customizer)
   // =========================================================================
   const openingW = paperWidth - 0.06;
   const openingH = paperHeight - 0.06;
 
-  const woodMat = trackMat(
+  const initialFinish = frameFinishes.walnut;
+  const activeFrameMat = trackMat(
     new THREE.MeshStandardMaterial({
-      map: woodMap,
-      bumpMap: woodBump,
-      bumpScale: 0.012,
-      roughness: 0.46,
-      metalness: 0.08,
+      color: 0xffffff,
+      map: initialFinish.map,
+      bumpMap: initialFinish.bumpMap,
+      bumpScale: initialFinish.bumpScale,
+      roughness: initialFinish.roughness,
+      metalness: initialFinish.metalness,
+      emissive: new THREE.Color(initialFinish.emissive),
+      emissiveIntensity: initialFinish.emissiveIntensity,
     })
   );
+
+  const setFrameStyle = (styleId: FrameStyleId) => {
+    const spec = frameFinishes[styleId] || frameFinishes.walnut;
+    activeFrameMat.map = spec.map;
+    activeFrameMat.bumpMap = spec.bumpMap;
+    activeFrameMat.bumpScale = spec.bumpScale;
+    activeFrameMat.roughness = spec.roughness;
+    activeFrameMat.metalness = spec.metalness;
+    activeFrameMat.emissive.setHex(spec.emissive);
+    activeFrameMat.emissiveIntensity = spec.emissiveIntensity;
+    activeFrameMat.needsUpdate = true;
+  };
+
   const rails = buildMiteredRailSet(
     openingW,
     openingH,
     frameWidth,
     frameDepth,
-    woodMat,
+    activeFrameMat,
     innerContentGroup,
     trackGeo
-  );
-
-  // =========================================================================
-  // 3. FOUR MITERED 24K BRUSHED GOLD OUTER GALLERY RAILS (Stage 05 swap)
-  // Built to identical outer frame dimensions so Gold cleanly replaces Walnut
-  // =========================================================================
-  const goldMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: goldMap,
-      bumpMap: goldBump,
-      bumpScale: 0.006,
-      color: 0xfad776,
-      roughness: 0.24,
-      metalness: 0.62,
-      emissive: 0x6b4c08,
-      emissiveIntensity: 0.24,
-    })
-  );
-  const goldRails = buildMiteredRailSet(
-    openingW,
-    openingH,
-    frameWidth,
-    frameDepth,
-    goldMat,
-    innerContentGroup,
-    trackGeo,
-    0
   );
 
   // =========================================================================
@@ -1070,7 +1053,7 @@ export function createFramedArtworkRig(params: FrameBuildParams): PrintedArtwork
     paperMesh,
     updatePrintState,
     rails,
-    goldRails,
+    setFrameStyle,
     backingGroup,
     glassGroup,
     updateGlassSheen,
