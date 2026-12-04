@@ -3,10 +3,16 @@ import * as THREE from "three";
 export interface GeneratedTextureSet {
   woodMap: THREE.CanvasTexture;
   woodBump: THREE.CanvasTexture;
+  goldMap: THREE.CanvasTexture;
+  goldBump: THREE.CanvasTexture;
   paperMap: THREE.CanvasTexture;
   paperBump: THREE.CanvasTexture;
   greenMap: THREE.CanvasTexture;
   greenBump: THREE.CanvasTexture;
+  bubbleBump: THREE.CanvasTexture;
+  kraftMap: THREE.CanvasTexture;
+  kraftBump: THREE.CanvasTexture;
+  matMap: THREE.CanvasTexture;
   oledMap: THREE.CanvasTexture;
   disposeAll: () => void;
 }
@@ -185,21 +191,166 @@ export function createStudioTextures(): GeneratedTextureSet {
   const oledMap = new THREE.CanvasTexture(oledCanvas);
   oledMap.colorSpace = THREE.SRGBColorSpace;
 
+  // 5. BRUSHED CHAMPAGNE GOLD LEAF / ANODIZED FILLET TEXTURE
+  const [goldCanvas, gdCtx] = makeCanvas(256, 256);
+  const [goldBumpCanvas, gdbCtx] = makeCanvas(256, 256);
+  gdCtx.fillStyle = "#e7be5b";
+  gdCtx.fillRect(0, 0, 256, 256);
+  gdbCtx.fillStyle = "#808080";
+  gdbCtx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y++) {
+    const shimmer = 0.5 + 0.5 * Math.sin(y * 0.22 + hash2d(y, 13) * 1.8);
+    const r = Math.round(218 + shimmer * 32);
+    const g = Math.round(174 + shimmer * 36);
+    const b = Math.round(78 + shimmer * 34);
+    gdCtx.fillStyle = `rgb(${r},${g},${b})`;
+    gdCtx.fillRect(0, y, 256, 1);
+
+    const bVal = Math.round(108 + shimmer * 55);
+    gdbCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+    gdbCtx.fillRect(0, y, 256, 1);
+  }
+
+  const goldMap = new THREE.CanvasTexture(goldCanvas);
+  goldMap.wrapS = THREE.RepeatWrapping;
+  goldMap.wrapT = THREE.RepeatWrapping;
+  goldMap.colorSpace = THREE.SRGBColorSpace;
+  goldMap.anisotropy = 8;
+
+  const goldBump = new THREE.CanvasTexture(goldBumpCanvas);
+  goldBump.wrapS = THREE.RepeatWrapping;
+  goldBump.wrapT = THREE.RepeatWrapping;
+
+  // 6. HONEYCOMB AIR-POCKET BUBBLE-WRAP BUMP TEXTURE
+  const [bubCanvas, bCtx] = makeCanvas(256, 256);
+  bCtx.fillStyle = "#525252";
+  bCtx.fillRect(0, 0, 256, 256);
+  const stepX = 32;
+  const stepY = 28;
+  for (let row = 0; row < 10; row++) {
+    const offsetX = row % 2 === 0 ? 0 : stepX * 0.5;
+    for (let col = -1; col < 9; col++) {
+      const cx = col * stepX + offsetX;
+      const cy = row * stepY;
+      const grad = bCtx.createRadialGradient(cx, cy, 1, cx, cy, 13);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.65, "#c4c4c4");
+      grad.addColorStop(1, "#525252");
+      bCtx.fillStyle = grad;
+      bCtx.beginPath();
+      bCtx.arc(cx, cy, 13, 0, Math.PI * 2);
+      bCtx.fill();
+    }
+  }
+  const bubbleBump = new THREE.CanvasTexture(bubCanvas);
+  bubbleBump.wrapS = THREE.RepeatWrapping;
+  bubbleBump.wrapT = THREE.RepeatWrapping;
+  bubbleBump.repeat.set(4, 6);
+
+  // 7. DOORSTEP COIR WELCOME MAT ("LUCKNOW • ATELIER DELIVERED")
+  const [matCanvas, mCtx] = makeCanvas(512, 320);
+  mCtx.fillStyle = "#2c241d";
+  mCtx.fillRect(0, 0, 512, 320);
+  for (let i = 0; i < 6500; i++) {
+    const x = hash2d(i, 9) * 512;
+    const y = hash2d(i, 31) * 320;
+    const bright = hash2d(i, 43) > 0.45;
+    mCtx.fillStyle = bright ? "rgba(182, 138, 92, 0.25)" : "rgba(22, 16, 12, 0.32)";
+    mCtx.fillRect(x, y, 2.5, 2);
+  }
+  mCtx.strokeStyle = "#b48a5a";
+  mCtx.lineWidth = 8;
+  mCtx.strokeRect(20, 20, 472, 280);
+  mCtx.strokeStyle = "rgba(239, 68, 68, 0.72)";
+  mCtx.lineWidth = 2;
+  mCtx.strokeRect(32, 32, 448, 256);
+
+  mCtx.fillStyle = "#e7d4ba";
+  mCtx.font = "bold 30px monospace";
+  mCtx.textAlign = "center";
+  mCtx.fillText("WELCOME", 256, 145);
+  mCtx.fillStyle = "#c9a679";
+  mCtx.font = "600 15px monospace";
+  mCtx.fillText("ATELIER LUCKNOW • DELIVERED", 256, 185);
+
+  const matMap = new THREE.CanvasTexture(matCanvas);
+  matMap.colorSpace = THREE.SRGBColorSpace;
+  matMap.anisotropy = 8;
+
+  // 8. CORRUGATED KRAFT ART SHIPPING CARDBOARD (color + flute bump + gallery stencil)
+  const [kraftCanvas, kCtx] = makeCanvas(512, 512);
+  const [kraftBumpCanvas, kbCtx] = makeCanvas(512, 512);
+  kCtx.fillStyle = "#c49461";
+  kCtx.fillRect(0, 0, 512, 512);
+  kbCtx.fillStyle = "#808080";
+  kbCtx.fillRect(0, 0, 512, 512);
+
+  // Subtle vertical corrugation ribs & recycled pulp grain
+  for (let x = 0; x < 512; x++) {
+    const flute = 0.5 + 0.5 * Math.sin(x * 0.24);
+    const delta = Math.round((flute - 0.5) * 14);
+    kCtx.fillStyle = `rgb(${196 + delta},${148 + delta},${97 + Math.round(delta * 0.7)})`;
+    kCtx.fillRect(x, 0, 1, 512);
+
+    const bVal = Math.round(115 + flute * 36);
+    kbCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+    kbCtx.fillRect(x, 0, 1, 512);
+  }
+  for (let i = 0; i < 4000; i++) {
+    const fx = hash2d(i, 17) * 512;
+    const fy = hash2d(i, 41) * 512;
+    kCtx.fillStyle = hash2d(i, 53) > 0.5 ? "rgba(128,88,52,0.16)" : "rgba(232,194,148,0.14)";
+    kCtx.fillRect(fx, fy, 3, 1.5);
+  }
+
+  // Minimalist dark-ink gallery shipping stencil on corrugated cardboard panel
+  kCtx.strokeStyle = "rgba(68, 42, 22, 0.45)";
+  kCtx.lineWidth = 3;
+  kCtx.strokeRect(48, 330, 416, 128);
+  kCtx.fillStyle = "rgba(58, 34, 18, 0.72)";
+  kCtx.font = "bold 20px monospace";
+  kCtx.textAlign = "center";
+  kCtx.fillText("ATELIER LUCKNOW • FINE ART", 256, 378);
+  kCtx.font = "600 15px monospace";
+  kCtx.fillStyle = "rgba(68, 42, 22, 0.62)";
+  kCtx.fillText("▲ THIS SIDE UP   •   FRAGILE GLASS ▲", 256, 418);
+
+  const kraftMap = new THREE.CanvasTexture(kraftCanvas);
+  kraftMap.colorSpace = THREE.SRGBColorSpace;
+  kraftMap.anisotropy = 8;
+
+  const kraftBump = new THREE.CanvasTexture(kraftBumpCanvas);
+  kraftBump.wrapS = THREE.RepeatWrapping;
+  kraftBump.wrapT = THREE.RepeatWrapping;
+
   return {
     woodMap,
     woodBump,
+    goldMap,
+    goldBump,
     paperMap,
     paperBump,
     greenMap,
     greenBump,
+    bubbleBump,
+    kraftMap,
+    kraftBump,
+    matMap,
     oledMap,
     disposeAll: () => {
       woodMap.dispose();
       woodBump.dispose();
+      goldMap.dispose();
+      goldBump.dispose();
       paperMap.dispose();
       paperBump.dispose();
       greenMap.dispose();
       greenBump.dispose();
+      bubbleBump.dispose();
+      kraftMap.dispose();
+      kraftBump.dispose();
+      matMap.dispose();
       oledMap.dispose();
     },
   };

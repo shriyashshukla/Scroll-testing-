@@ -5,21 +5,22 @@ export interface StudioPrinterRig {
   group: THREE.Group;
   carriage: THREE.Group;
   bayLight: THREE.PointLight;
-  /** Z position (local) behind which incoming paper stays concealed */
+  /** Local Z behind which incoming paper stays concealed */
   feedClipZ: number;
-  /** Z position (local) directly beneath the active extruder/printhead nozzle */
+  /** Local Z directly beneath the active printhead nozzle line */
   nozzleZ: number;
-  /** Local Y surface height where the paper sheet glides across the print bed */
+  /** Local Y surface height where the paper sheet feeds out the front output lip */
   slotY: number;
   dispose: () => void;
 }
 
 /**
- * Builds a realistic multi-part Open-Frame Gantry 3D Studio Printer:
- * matte ceramic-white base chassis, textured PEI print bed on linear Y-rails,
- * twin vertical Z-axis columns & lead-screws, top overhead crossbeam with mounted
- * spool wheel & arched Bowden tube, moving X-bridge printhead carriage,
- * capacitive OLED console, and slim rear cotton-rag feed support.
+ * Builds a multi-part floor-standing Canon imagePROGRAF PRO-series large-format
+ * studio printer: matte charcoal cabinet with twin top ink-tank pods, signature
+ * crimson front accent stripe, 3-bay smoked translucent print-head window with
+ * moving carriage, star-wheel exit spurs, chrome release latch, top-right OLED
+ * console, twin floor stand legs with angled chrome struts, caster wheels, and
+ * curved canvas catch basket.
  */
 export function createStudioPrinter(
   oledMap: THREE.Texture,
@@ -28,6 +29,7 @@ export function createStudioPrinter(
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const extraTextures: THREE.Texture[] = [];
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -37,57 +39,123 @@ export function createStudioPrinter(
     materials.push(m);
     return m;
   };
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
+    extraTextures.push(t);
+    return t;
+  };
 
-  // Materials matching bright architectural ceramic/aluminum gantry hardware
-  const ceramicWhiteMat = trackMat(
+  // Procedural vertical fluted rib bump map for the 3 smoked output cover flaps
+  const ribCanvas = document.createElement("canvas");
+  ribCanvas.width = 256;
+  ribCanvas.height = 64;
+  const rCtx = ribCanvas.getContext("2d")!;
+  rCtx.fillStyle = "#808080";
+  rCtx.fillRect(0, 0, 256, 64);
+  for (let x = 0; x < 256; x += 6) {
+    rCtx.fillStyle = x % 12 === 0 ? "#b8b8b8" : "#5a5a5a";
+    rCtx.fillRect(x, 0, 3, 64);
+  }
+  const ribBumpTex = trackTex(new THREE.CanvasTexture(ribCanvas));
+  ribBumpTex.wrapS = THREE.RepeatWrapping;
+  ribBumpTex.wrapT = THREE.RepeatWrapping;
+  ribBumpTex.repeat.set(3, 1);
+
+  // Crisp metallic badge texture ("Canon" emblem cleanly framed for front visor)
+  const logoCanvas = document.createElement("canvas");
+  logoCanvas.width = 512;
+  logoCanvas.height = 128;
+  const lCtx = logoCanvas.getContext("2d")!;
+  lCtx.clearRect(0, 0, 512, 128);
+  lCtx.fillStyle = "#f1f5f9";
+  lCtx.font = "900 62px Georgia, serif";
+  lCtx.textAlign = "center";
+  lCtx.textBaseline = "middle";
+  lCtx.fillText("Canon", 256, 66);
+  const logoTex = trackTex(new THREE.CanvasTexture(logoCanvas));
+  logoTex.colorSpace = THREE.SRGBColorSpace;
+  logoTex.anisotropy = 4;
+
+  // Materials calibrated for dark obsidian backdrop readability
+  const chassisMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe3e7ef,
-      roughness: 0.34,
-      metalness: 0.16,
+      color: 0x2c303a,
+      roughness: 0.42,
+      metalness: 0.34,
     })
   );
-  const brushedSilverMat = trackMat(
+  const visorMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xb7bfce,
-      roughness: 0.28,
-      metalness: 0.68,
-    })
-  );
-  const slateTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x1e222d,
-      roughness: 0.48,
-      metalness: 0.3,
-    })
-  );
-  const peiBedMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x262b38,
-      roughness: 0.4,
+      color: 0x353a46,
+      roughness: 0.36,
       metalness: 0.38,
+    })
+  );
+  const deepSlateMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x181b22,
+      roughness: 0.56,
+      metalness: 0.22,
+    })
+  );
+  const crimsonMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0x450a0a,
+      emissiveIntensity: 0.35,
+      roughness: 0.28,
+      metalness: 0.45,
     })
   );
   const chromeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      roughness: 0.14,
-      metalness: 0.92,
+      color: 0xdbe2ee,
+      roughness: 0.16,
+      metalness: 0.9,
     })
   );
-  const brassMat = trackMat(
+  const brushedSilverMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xd4a448,
-      roughness: 0.26,
-      metalness: 0.88,
+      color: 0x9aa3b2,
+      roughness: 0.28,
+      metalness: 0.78,
     })
   );
-  const bowdenTubeMat = trackMat(
+  const smokedBayMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xf1f5f9,
-      roughness: 0.2,
-      metalness: 0.05,
-      transmission: 0.22,
-      clearcoat: 0.6,
+      color: 0x4b5263,
+      bumpMap: ribBumpTex,
+      bumpScale: 0.012,
+      roughness: 0.26,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.62,
+      clearcoat: 0.75,
+    })
+  );
+  const basketClothMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e2128,
+      map: paperMap,
+      roughness: 0.92,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    })
+  );
+  const spurWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.38,
+      metalness: 0.22,
+    })
+  );
+  const oledMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: oledMap,
+      emissiveMap: oledMap,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.88,
+      roughness: 0.18,
+      metalness: 0.1,
     })
   );
 
@@ -96,317 +164,387 @@ export function createStudioPrinter(
   const inkY = trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.3 }));
   const inkK = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
 
-  const oledMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: oledMap,
-      emissiveMap: oledMap,
-      emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 0.85,
-      roughness: 0.18,
-      metalness: 0.1,
-    })
+  // =========================================================================
+  // 1. UPPER PLOTTER ENGINE CABINET & TWIN TOP INK PODS
+  // =========================================================================
+  // Rear engine block
+  const mainSpine = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(2.68, 0.66, 0.70, 4, 0.036)),
+    chassisMat
   );
-  const stackPaperMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: paperMap,
-      color: 0xf4f0e8,
-      roughness: 0.86,
-      metalness: 0.0,
-    })
+  mainSpine.position.set(0, 0.36, -0.08);
+  mainSpine.castShadow = true;
+  mainSpine.receiveShadow = true;
+  group.add(mainSpine);
+
+  // Upper roll-media spine hump between ink pods
+  const rearDeck = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(2.44, 0.12, 0.42, 3, 0.024)),
+    deepSlateMat
   );
+  rearDeck.position.set(0, 0.70, -0.14);
+  rearDeck.castShadow = true;
+  group.add(rearDeck);
 
-  // 1. Isolation Rubber Feet (resting nicely on studio shadow floor around y = -0.41)
-  const footGeo = trackGeo(new THREE.CylinderGeometry(0.085, 0.095, 0.06, 20));
-  [
-    [-1.02, -0.38, 0.54],
-    [1.02, -0.38, 0.54],
-    [-1.02, -0.38, -0.54],
-    [1.02, -0.38, -0.54],
-  ].forEach(([fx, fy, fz]) => {
-    const foot = new THREE.Mesh(footGeo, slateTrimMat);
-    foot.position.set(fx, fy, fz);
-    foot.castShadow = true;
-    group.add(foot);
-  });
-
-  // 2. Sculpted Ceramic-White Base Plinth & Recessed Y-Axis Rail Bed
-  const lowerBase = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(2.38, 0.22, 1.32, 4, 0.042)),
-    ceramicWhiteMat
+  // Iconic Left & Right Raised Ink-Tank Pods
+  const leftPod = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.62, 0.17, 0.56, 4, 0.03)),
+    visorMat
   );
-  lowerBase.position.set(0, -0.26, 0);
-  lowerBase.castShadow = true;
-  lowerBase.receiveShadow = true;
-  group.add(lowerBase);
+  leftPod.position.set(-1.01, 0.76, -0.04);
+  leftPod.castShadow = true;
+  leftPod.receiveShadow = true;
+  group.add(leftPod);
 
-  const deckInlay = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(1.76, 0.025, 1.16, 2, 0.01)),
-    slateTrimMat
+  const rightPod = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.66, 0.17, 0.56, 4, 0.03)),
+    visorMat
   );
-  deckInlay.position.set(0, -0.145, 0.02);
-  deckInlay.receiveShadow = true;
-  group.add(deckInlay);
+  rightPod.position.set(0.99, 0.76, -0.04);
+  rightPod.castShadow = true;
+  rightPod.receiveShadow = true;
+  group.add(rightPod);
 
-  // Dual Chrome Y-Axis Guide Shafts visible beneath the build platen
-  const yRailGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 1.12, 16));
-  yRailGeo.rotateX(Math.PI / 2);
-  [-0.54, 0.54].forEach((rx) => {
-    const rail = new THREE.Mesh(yRailGeo, chromeMat);
-    rail.position.set(rx, -0.125, 0.02);
-    group.add(rail);
-  });
-
-  // 3. Machined Heated PEI Print Bed / Platen + Front Paper Output Roller
-  const bedFrame = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(1.78, 0.036, 1.12, 2, 0.01)),
-    brushedSilverMat
+  // Left & Right Wrap-Around Front Cheek Modules
+  const leftCheek = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.28, 0.60, 0.80, 4, 0.032)),
+    chassisMat
   );
-  bedFrame.position.set(0, -0.095, 0.04);
-  bedFrame.castShadow = true;
-  bedFrame.receiveShadow = true;
-  group.add(bedFrame);
+  leftCheek.position.set(-1.24, 0.34, 0.04);
+  leftCheek.castShadow = true;
+  leftCheek.receiveShadow = true;
+  group.add(leftCheek);
 
-  const peiSurface = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.66, 0.014, 1.04)),
-    peiBedMat
+  const rightCheek = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.42, 0.60, 0.80, 4, 0.032)),
+    chassisMat
   );
-  peiSurface.position.set(0, -0.072, 0.04);
-  peiSurface.receiveShadow = true;
-  group.add(peiSurface);
+  rightCheek.position.set(1.17, 0.34, 0.04);
+  rightCheek.castShadow = true;
+  rightCheek.receiveShadow = true;
+  group.add(rightCheek);
 
-  // Subtle metallic grid accent border along PEI plate
-  const bedLip = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.68, 0.008, 0.018)),
-    brushedSilverMat
+  // Center Curved Upper Front Cover Visor + Canon Crimson Accent Stripe
+  const frontVisor = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(2.08, 0.25, 0.48, 4, 0.038)),
+    visorMat
   );
-  bedLip.position.set(0, -0.068, 0.56);
-  group.add(bedLip);
+  frontVisor.position.set(-0.07, 0.53, 0.19);
+  frontVisor.rotation.x = 0.08;
+  frontVisor.castShadow = true;
+  frontVisor.receiveShadow = true;
+  group.add(frontVisor);
 
-  const rollerGeo = trackGeo(new THREE.CylinderGeometry(0.016, 0.016, 1.66, 20));
-  rollerGeo.rotateZ(Math.PI / 2);
-  const frontGuideRoller = new THREE.Mesh(rollerGeo, chromeMat);
-  frontGuideRoller.position.set(0, -0.088, 0.62);
-  group.add(frontGuideRoller);
+  // Signature horizontal Canon red line along visor lower edge
+  const redStripe = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(2.04, 0.015, 0.018)),
+    crimsonMat
+  );
+  redStripe.position.set(-0.07, 0.42, 0.435);
+  group.add(redStripe);
 
-  // 4. Twin Open-Frame Vertical Z-Axis Gantry Towers + Z Lead Screws
-  const towerGeo = trackGeo(new RoundedBoxGeometry(0.15, 1.18, 0.18, 3, 0.025));
-  const towerInnerGeo = trackGeo(new THREE.BoxGeometry(0.032, 1.08, 0.075));
-  const zRodGeo = trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 1.08, 14));
-
-  [-1, 1].forEach((side) => {
-    const col = new THREE.Mesh(towerGeo, ceramicWhiteMat);
-    col.position.set(side * 1.0, 0.42, -0.02);
-    col.castShadow = true;
-    col.receiveShadow = true;
-    group.add(col);
-
-    const slotChannel = new THREE.Mesh(towerInnerGeo, slateTrimMat);
-    slotChannel.position.set(side * 0.935, 0.42, -0.02);
-    group.add(slotChannel);
-
-    const zRod = new THREE.Mesh(zRodGeo, chromeMat);
-    zRod.position.set(side * 0.905, 0.42, -0.02);
-    group.add(zRod);
-
-    // Gusset foot bracket anchoring tower to base plinth
-    const bracket = new THREE.Mesh(
-      trackGeo(new RoundedBoxGeometry(0.18, 0.12, 0.34, 2, 0.015)),
-      brushedSilverMat
+  // Vertical cover seam ticks matching visor panel breaks
+  [-0.58, 0.44].forEach((sx) => {
+    const seam = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.01, 0.08, 0.02)),
+      deepSlateMat
     );
-    bracket.position.set(side * 1.0, -0.1, -0.04);
-    bracket.castShadow = true;
-    group.add(bracket);
+    seam.position.set(sx, 0.38, 0.432);
+    group.add(seam);
   });
 
-  // 5. Overhead Top Gantry Crossbeam + Filament/Pigment Spool + Arched Bowden Tube
-  const topBeam = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(2.18, 0.105, 0.17, 3, 0.024)),
-    ceramicWhiteMat
+  // Front Badge Emblem ("Canon")
+  const logoBadge = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.28, 0.07)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        map: logoTex,
+        transparent: true,
+      })
+    )
   );
-  topBeam.position.set(0, 1.0, -0.02);
-  topBeam.castShadow = true;
-  topBeam.receiveShadow = true;
-  group.add(topBeam);
+  logoBadge.position.set(-0.07, 0.54, 0.438);
+  group.add(logoBadge);
 
-  const topTrimCap = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.94, 0.018, 0.09)),
-    slateTrimMat
+  // =========================================================================
+  // 2. OPEN ILLUMINATED PRINT BAY, MOVING CARRIAGE & 3-PANEL SMOKED WINDOWS
+  // =========================================================================
+  // Deep bay backdrop + internal dark platen bed at y = 0.125
+  const platenDeck = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(2.06, 0.04, 0.56, 2, 0.008)),
+    deepSlateMat
   );
-  topTrimCap.position.set(0, 1.055, -0.02);
-  group.add(topTrimCap);
+  platenDeck.position.set(-0.07, 0.125, 0.18);
+  platenDeck.receiveShadow = true;
+  group.add(platenDeck);
 
-  // Top-Mounted Spool Bracket & Brushed Titanium Spool Reel (Signature gantry 3D printer silhouette)
-  const spoolArm = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(0.075, 0.20, 0.09, 2, 0.012)),
-    brushedSilverMat
-  );
-  spoolArm.position.set(-0.56, 1.11, -0.04);
-  spoolArm.rotation.z = 0.16;
-  spoolArm.castShadow = true;
-  group.add(spoolArm);
+  // Internal brushed steel linear carriage rail
+  const linearRailGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 1.96, 16));
+  linearRailGeo.rotateZ(Math.PI / 2);
+  const linearRail = new THREE.Mesh(linearRailGeo, chromeMat);
+  linearRail.position.set(-0.07, 0.30, 0.16);
+  group.add(linearRail);
 
-  const spoolHub = new THREE.Group();
-  spoolHub.position.set(-0.58, 1.18, -0.04);
-  const flangeGeo = trackGeo(new THREE.CylinderGeometry(0.165, 0.165, 0.014, 32));
-  flangeGeo.rotateX(Math.PI / 2);
-  [-0.045, 0.045].forEach((fz) => {
-    const flange = new THREE.Mesh(flangeGeo, brushedSilverMat);
-    flange.position.z = fz;
-    flange.castShadow = true;
-    spoolHub.add(flange);
-  });
-  const coilGeo = trackGeo(new THREE.CylinderGeometry(0.13, 0.13, 0.074, 28));
-  coilGeo.rotateX(Math.PI / 2);
-  const coil = new THREE.Mesh(coilGeo, ceramicWhiteMat);
-  spoolHub.add(coil);
-  group.add(spoolHub);
+  // Output front chrome pinch roller shaft (spans bay throat)
+  const outputRollerGeo = trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 1.96, 16));
+  outputRollerGeo.rotateZ(Math.PI / 2);
+  const outputRoller = new THREE.Mesh(outputRollerGeo, chromeMat);
+  outputRoller.position.set(-0.07, 0.15, 0.39);
+  group.add(outputRoller);
 
-  // Graceful Arched Tube curving from top distributor into the X-bridge umbilical manifold
-  const tubeCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.46, 1.16, 0.02),
-    new THREE.Vector3(-0.22, 1.14, 0.14),
-    new THREE.Vector3(-0.02, 0.90, 0.14),
-    new THREE.Vector3(-0.08, 0.56, 0.11),
-    new THREE.Vector3(-0.02, 0.39, 0.06),
-  ]);
-  const bowdenGeo = trackGeo(new THREE.TubeGeometry(tubeCurve, 32, 0.014, 10, false));
-  const bowdenMesh = new THREE.Mesh(bowdenGeo, bowdenTubeMat);
-  bowdenMesh.castShadow = true;
-  group.add(bowdenMesh);
-
-  // 6. Horizontal X-Axis Gantry Bridge & Detailed Extruder Printhead Carriage
-  const xBeam = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(1.94, 0.085, 0.075, 2, 0.014)),
-    brushedSilverMat
-  );
-  xBeam.position.set(0, 0.34, 0.02);
-  xBeam.castShadow = true;
-  group.add(xBeam);
-
-  const xRailGeo = trackGeo(new THREE.CylinderGeometry(0.011, 0.011, 1.88, 14));
-  xRailGeo.rotateZ(Math.PI / 2);
-  const xRail = new THREE.Mesh(xRailGeo, chromeMat);
-  xRail.position.set(0, 0.34, 0.065);
-  group.add(xRail);
-
-  // Moving Extruder Printhead Carriage (`carriage` animated horizontally along X in Scene 2)
+  // Printhead Carriage (glides across X in Scene 2 behind the 3 translucent doors)
   const carriage = new THREE.Group();
-  carriage.position.set(0, 0.32, 0.075);
+  carriage.position.set(0, 0.28, 0.16);
 
-  const shroud = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(0.24, 0.25, 0.19, 3, 0.032)),
-    ceramicWhiteMat
+  const carriageBody = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.26, 0.15, 0.16, 3, 0.02)),
+    deepSlateMat
   );
-  shroud.castShadow = true;
-  carriage.add(shroud);
+  carriageBody.castShadow = true;
+  carriage.add(carriageBody);
 
-  // Dark cooling fan intake ring + grille inset
-  const fanHousing = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.016, 24)),
-    slateTrimMat
-  );
-  fanHousing.rotation.x = Math.PI / 2;
-  fanHousing.position.set(0, -0.01, 0.095);
-  carriage.add(fanHousing);
-
-  const fanRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.056, 0.008, 10, 24)),
+  const carriagePlate = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.22, 0.04, 0.015)),
     brushedSilverMat
   );
-  fanRing.position.set(0, -0.01, 0.102);
-  carriage.add(fanRing);
+  carriagePlate.position.set(0, 0.01, 0.082);
+  carriage.add(carriagePlate);
 
-  // Micro CMYK Pigment Jewels on top bezel of extruder carriage
   [inkC, inkM, inkY, inkK].forEach((mat, i) => {
-    const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.034, 0.018, 0.05)), mat);
-    cap.position.set(-0.063 + i * 0.042, 0.13, 0.03);
-    carriage.add(cap);
+    const jewel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.036, 0.02, 0.03)), mat);
+    jewel.position.set(-0.066 + i * 0.044, 0.08, 0.02);
+    carriage.add(jewel);
   });
 
-  // Brass Extruder Nozzle Cone underneath the printhead hovering close to bed
-  const heatblock = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.08, 0.05, 0.07)),
-    brushedSilverMat
-  );
-  heatblock.position.set(0, -0.145, -0.01);
-  carriage.add(heatblock);
-
-  const nozzle = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.022, 0.055, 16)),
-    brassMat
-  );
-  nozzle.rotation.x = Math.PI;
-  nozzle.position.set(0, -0.195, -0.01);
-  carriage.add(nozzle);
-
-  // Workzone nozzle illumination strip
-  const ledStrip = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.16, 0.008, 0.016)),
+  const headLed = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.18, 0.01, 0.02)),
     trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
   );
-  ledStrip.position.set(0, -0.125, 0.085);
-  carriage.add(ledStrip);
-
+  headLed.position.set(0, -0.072, 0.05);
+  carriage.add(headLed);
   group.add(carriage);
 
-  // Bay PointLight follows printhead carriage smoothly across the bed during printing
-  const bayLight = new THREE.PointLight(0xbae6fd, 0.55, 2.2);
-  bayLight.position.set(0, 0.12, 0.16);
+  const bayLight = new THREE.PointLight(0xbae6fd, 0.75, 2.2);
+  bayLight.position.set(0, 0.25, 0.28);
   group.add(bayLight);
 
-  // 7. Front-Right Integrated Sloped OLED Console (mounted on base right deck)
-  const bezel = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(0.42, 0.038, 0.23, 2, 0.012)),
-    slateTrimMat
+  // 3-Panel Smoked Ribbed Translucent Viewing Windows + Structural Dividers
+  const panelCenters = [-0.74, -0.07, 0.60];
+  panelCenters.forEach((px, i) => {
+    const glassFlap = new THREE.Mesh(
+      trackGeo(new RoundedBoxGeometry(0.65, 0.18, 0.018, 2, 0.006)),
+      smokedBayMat
+    );
+    glassFlap.position.set(px, 0.28, 0.415);
+    glassFlap.rotation.x = -0.34;
+    group.add(glassFlap);
+
+    const upperSlat = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.65, 0.035, 0.022)),
+      deepSlateMat
+    );
+    upperSlat.position.set(px, 0.365, 0.40);
+    upperSlat.rotation.x = -0.22;
+    group.add(upperSlat);
+
+    if (i < 2) {
+      const divider = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.022, 0.175, 0.045)),
+        deepSlateMat
+      );
+      divider.position.set(px + 0.335, 0.295, 0.415);
+      divider.rotation.x = -0.34;
+      group.add(divider);
+    }
+  });
+
+  // Lower sloped dark guide apron + row of 8 white/silver exit spur-wheel rollers
+  const outputApron = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(2.04, 0.06, 0.14, 2, 0.01)),
+    chassisMat
   );
-  bezel.position.set(0.88, -0.115, 0.52);
+  outputApron.position.set(-0.07, 0.095, 0.415);
+  outputApron.rotation.x = 0.25;
+  group.add(outputApron);
+
+  for (let i = 0; i < 8; i++) {
+    const spurX = -0.89 + i * 0.235;
+    const bracket = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.038, 0.042, 0.055)),
+      deepSlateMat
+    );
+    bracket.position.set(spurX, 0.052, 0.455);
+    group.add(bracket);
+
+    const tooth = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.016, 0.016, 0.022, 10)),
+      spurWhiteMat
+    );
+    tooth.rotation.z = Math.PI / 2;
+    tooth.position.set(spurX, 0.042, 0.478);
+    group.add(tooth);
+  }
+
+  // Right Bay Controls: Top-Right Sloped OLED Console & Vertical Silver Latch Handle
+  const bezel = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.32, 0.036, 0.18, 2, 0.01)),
+    deepSlateMat
+  );
+  bezel.position.set(1.19, 0.645, 0.25);
   bezel.rotation.x = 0.42;
   bezel.castShadow = true;
   group.add(bezel);
 
-  const screen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.18)), oledMat);
-  screen.position.set(0.88, -0.096, 0.528);
+  const screen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.28, 0.14)), oledMat);
+  screen.position.set(1.19, 0.662, 0.256);
   screen.rotation.x = -Math.PI / 2 + 0.42;
   group.add(screen);
 
-  // Subtle green status beacon on lower front bevel
-  const accentLed = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.055, 0.012, 0.012)),
+  // Vertical Brushed-Silver Latch Handle on lower right front panel
+  const silverLatch = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.055, 0.19, 0.045, 2, 0.012)),
+    chromeMat
+  );
+  silverLatch.position.set(1.04, 0.125, 0.44);
+  silverLatch.castShadow = true;
+  group.add(silverLatch);
+
+  // Subtle status LED under right bay
+  const readyLed = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.045, 0.01, 0.012)),
     trackMat(new THREE.MeshBasicMaterial({ color: 0x10b981 }))
   );
-  accentLed.position.set(1.06, -0.22, 0.66);
-  group.add(accentLed);
+  readyLed.position.set(1.24, 0.24, 0.445);
+  group.add(readyLed);
 
-  // 8. Low-Profile Rear Archival Cotton Sheet Input Support (sits cleanly behind bed without blocking top text)
-  const rearSupport = new THREE.Mesh(
-    trackGeo(new RoundedBoxGeometry(1.66, 0.28, 0.036, 2, 0.01)),
-    slateTrimMat
-  );
-  rearSupport.position.set(0, 0.06, -0.62);
-  rearSupport.rotation.x = -0.56;
-  rearSupport.castShadow = true;
-  group.add(rearSupport);
+  // =========================================================================
+  // 3. TWIN STUDIO STAND LEGS, CHROME STRUTS, CASTERS & CANVAS CATCH BASKET
+  // =========================================================================
+  const legPostGeo = trackGeo(new RoundedBoxGeometry(0.11, 0.88, 0.14, 2, 0.018));
+  const footShoeGeo = trackGeo(new RoundedBoxGeometry(0.14, 0.11, 0.70, 3, 0.02));
+  const braceGeo = trackGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 16));
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.036, 18));
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelForkGeo = trackGeo(new THREE.BoxGeometry(0.054, 0.06, 0.05));
 
-  const paperStack = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.54, 0.24, 0.028)),
-    stackPaperMat
+  [-1, 1].forEach((side) => {
+    const legX = side * 1.07;
+
+    // Upright stand column
+    const post = new THREE.Mesh(legPostGeo, deepSlateMat);
+    post.position.set(legX, -0.42, -0.06);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    group.add(post);
+
+    // Lower cast foot frame
+    const shoe = new THREE.Mesh(footShoeGeo, chassisMat);
+    shoe.position.set(legX, -0.89, 0.04);
+    shoe.castShadow = true;
+    shoe.receiveShadow = true;
+    group.add(shoe);
+
+    // Angled front chrome support arm for catch basket
+    const chromeStrut = new THREE.Mesh(braceGeo, chromeMat);
+    chromeStrut.position.set(side * 1.01, -0.58, 0.22);
+    chromeStrut.rotation.x = 0.46;
+    chromeStrut.castShadow = true;
+    group.add(chromeStrut);
+
+    // Outer chrome collar clamp on basket rail
+    const collar = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.034, 0.034, 0.065, 16)),
+      deepSlateMat
+    );
+    collar.position.set(side * 1.01, -0.34, 0.35);
+    group.add(collar);
+
+    // Front & Rear dual swivel caster wheels touching floor at y = -1.03
+    [0.31, -0.25].forEach((wz) => {
+      const fork = new THREE.Mesh(wheelForkGeo, brushedSilverMat);
+      fork.position.set(legX, -0.955, wz);
+      group.add(fork);
+
+      const wheel = new THREE.Mesh(wheelGeo, deepSlateMat);
+      wheel.position.set(legX, -0.985, wz);
+      wheel.castShadow = true;
+      group.add(wheel);
+    });
+  });
+
+  // Lower-right maintenance ink tank cartridge box
+  const wasteTank = new THREE.Mesh(
+    trackGeo(new RoundedBoxGeometry(0.18, 0.16, 0.20, 3, 0.02)),
+    deepSlateMat
   );
-  paperStack.position.set(0, 0.075, -0.585);
-  paperStack.rotation.x = -0.56;
-  paperStack.castShadow = true;
-  paperStack.receiveShadow = true;
-  group.add(paperStack);
+  wasteTank.position.set(1.20, -0.83, 0.06);
+  wasteTank.castShadow = true;
+  group.add(wasteTank);
+
+  // Horizontal steel crossbars (upper rear spine + front chrome basket bar)
+  const crossRearGeo = trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 2.08, 16));
+  crossRearGeo.rotateZ(Math.PI / 2);
+  const crossRear = new THREE.Mesh(crossRearGeo, deepSlateMat);
+  crossRear.position.set(0, -0.34, -0.06);
+  group.add(crossRear);
+
+  const basketFrontBarGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 2.04, 16));
+  basketFrontBarGeo.rotateZ(Math.PI / 2);
+  const basketFrontBar = new THREE.Mesh(basketFrontBarGeo, chromeMat);
+  basketFrontBar.position.set(0, -0.34, 0.35);
+  group.add(basketFrontBar);
+
+  // Curved Black Canvas Catch-Basket Sling (suspended between front bar & rear bar)
+  const basketWidth = 1.92;
+  const basketPts = [
+    new THREE.Vector3(0, -0.345, -0.06),
+    new THREE.Vector3(0, -0.68, -0.02),
+    new THREE.Vector3(0, -0.82, 0.14),
+    new THREE.Vector3(0, -0.68, 0.31),
+    new THREE.Vector3(0, -0.345, 0.35),
+  ];
+  const basketCurve = new THREE.CatmullRomCurve3(basketPts);
+  const sampleCount = 24;
+  const sampled = basketCurve.getPoints(sampleCount);
+
+  const bPositions: number[] = [];
+  const bUvs: number[] = [];
+  const bIndices: number[] = [];
+
+  for (let i = 0; i <= sampleCount; i++) {
+    const pt = sampled[i];
+    const v = i / sampleCount;
+    bPositions.push(-basketWidth / 2, pt.y, pt.z);
+    bPositions.push(basketWidth / 2, pt.y, pt.z);
+    bUvs.push(0, v, 1, v);
+    if (i < sampleCount) {
+      const base = i * 2;
+      bIndices.push(base, base + 1, base + 2);
+      bIndices.push(base + 1, base + 3, base + 2);
+    }
+  }
+  const basketGeo = trackGeo(new THREE.BufferGeometry());
+  basketGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPositions, 3));
+  basketGeo.setAttribute("uv", new THREE.Float32BufferAttribute(bUvs, 2));
+  basketGeo.setIndex(bIndices);
+  basketGeo.computeVertexNormals();
+
+  const basketMesh = new THREE.Mesh(basketGeo, basketClothMat);
+  basketMesh.castShadow = true;
+  basketMesh.receiveShadow = true;
+  group.add(basketMesh);
 
   return {
     group,
     carriage,
     bayLight,
-    feedClipZ: -0.52,
-    nozzleZ: 0.06,
-    slotY: -0.052,
+    feedClipZ: -0.32,
+    nozzleZ: 0.16,
+    slotY: 0.148,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      extraTextures.forEach((t) => t.dispose());
     },
   };
 }
