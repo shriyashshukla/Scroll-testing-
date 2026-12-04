@@ -44,14 +44,14 @@ const SLOT_COORDS: Array<{
   speed: number;
   side: "left" | "right";
 }> = [
-  // Left wing frames — animate in from Left -> Center
-  { x: -0.34, y: 1.38, z: -2.55, rx: 0.14, ry: 0.32, phase: 0.2, speed: 0.85, side: "left" },
-  // Right wing frames — animate in from Right -> Center
-  { x: 2.48, y: 1.26, z: -2.35, rx: 0.12, ry: -0.36, phase: 1.4, speed: 0.92, side: "right" },
-  { x: -0.24, y: 0.14, z: -2.95, rx: 0.04, ry: 0.28, phase: 2.6, speed: 0.78, side: "left" },
-  { x: 2.68, y: -0.02, z: -2.24, rx: -0.02, ry: -0.38, phase: 3.7, speed: 0.88, side: "right" },
-  { x: -0.30, y: -1.14, z: -2.65, rx: -0.14, ry: 0.30, phase: 4.8, speed: 0.82, side: "left" },
-  { x: 2.58, y: -1.16, z: -2.36, rx: -0.12, ry: -0.34, phase: 5.9, speed: 0.9, side: "right" },
+  // Left wing frames — generously spaced between card, center artwork, and each other
+  { x: -0.64, y: 1.36, z: -2.45, rx: 0.12, ry: 0.28, phase: 0.2, speed: 0.82, side: "left" },
+  // Right wing frames — clear of hero right edge with open vertical breathing room
+  { x: 2.86, y: 1.34, z: -2.42, rx: 0.10, ry: -0.32, phase: 1.4, speed: 0.88, side: "right" },
+  { x: -0.68, y: 0.02, z: -2.55, rx: 0.03, ry: 0.24, phase: 2.6, speed: 0.76, side: "left" },
+  { x: 3.02, y: 0.00, z: -2.35, rx: -0.02, ry: -0.34, phase: 3.7, speed: 0.84, side: "right" },
+  { x: -0.62, y: -1.32, z: -2.45, rx: -0.12, ry: 0.26, phase: 4.8, speed: 0.80, side: "left" },
+  { x: 2.86, y: -1.34, z: -2.44, rx: -0.10, ry: -0.30, phase: 5.9, speed: 0.86, side: "right" },
 ];
 
 /**
@@ -211,11 +211,11 @@ export function createFloatingFramesRig(
 
       const isLeft = slot.side === "left";
       const targetBaseX = isCompact
-        ? (isLeft ? -1.12 : 1.12) + (row === 1 ? (isLeft ? -0.14 : 0.14) : 0)
+        ? (isLeft ? -1.04 : 1.04) + (row === 1 ? (isLeft ? -0.08 : 0.08) : 0)
         : slot.baseX;
-      const targetBaseY = isCompact ? 1.56 - row * 0.62 : slot.baseY;
-      const targetBaseZ = isCompact ? slot.baseZ - 0.52 : slot.baseZ;
-      const scaleNorm = isCompact ? 0.62 : 1.0;
+      const targetBaseY = isCompact ? 1.66 - row * 0.78 : slot.baseY;
+      const targetBaseZ = isCompact ? -2.45 : slot.baseZ;
+      const scaleNorm = isCompact ? 0.46 : 0.76;
 
       const isSelected = slot.id === selectedId;
       const isHovered = slot.id === hoveredId;
@@ -223,18 +223,18 @@ export function createFloatingFramesRig(
       const desiredScale =
         lerp(0.84, 1.0, localProgress) *
         scaleNorm *
-        (isHovered ? 1.16 : isSelected ? 1.08 : 0.96);
-      const desiredZBoost = isHovered ? 0.42 : isSelected ? 0.22 : 0;
+        (isHovered ? 1.14 : isSelected ? 1.06 : 0.98);
+      const desiredZBoost = isHovered ? 0.36 : isSelected ? 0.18 : 0;
 
       slot.currentScale = lerp(slot.currentScale, desiredScale, 0.16);
       slot.currentZBoost = lerp(slot.currentZBoost, desiredZBoost, 0.16);
 
       const bobY = reducedMotion
         ? 0
-        : Math.sin(elapsed * slot.speed + slot.phase) * 0.1 * localProgress;
+        : Math.sin(elapsed * slot.speed + slot.phase) * 0.06 * localProgress;
       const driftX = reducedMotion
         ? 0
-        : Math.cos(elapsed * slot.speed * 0.68 + slot.phase) * 0.06 * localProgress;
+        : Math.cos(elapsed * slot.speed * 0.68 + slot.phase) * 0.03 * localProgress;
       const swayY = reducedMotion
         ? 0
         : Math.sin(elapsed * slot.speed * 0.6 + slot.phase) * 0.1;

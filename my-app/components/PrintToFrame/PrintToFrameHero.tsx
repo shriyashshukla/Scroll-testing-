@@ -55,7 +55,7 @@ function animateRailSet(
 export const PrintToFrameHero: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
-  const scrollToStageRef = useRef<(targetProgress: number) => void>(() => {});
+  const scrollToStageRef = useRef<(targetProgress: number) => void>(() => { });
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -106,11 +106,11 @@ export const PrintToFrameHero: React.FC = () => {
     const lenis = reduced
       ? null
       : new Lenis({
-          duration: 1.1,
-          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-          orientation: "vertical",
-          smoothWheel: true,
-        });
+        duration: 1.1,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: "vertical",
+        smoothWheel: true,
+      });
     if (lenis) {
       lenis.on("scroll", ScrollTrigger.update);
     }
@@ -138,9 +138,9 @@ export const PrintToFrameHero: React.FC = () => {
       const printerCamZ = asp < 0.72 ? 7.4 : asp < 1.05 ? 6.4 : 6.0;
       const frameCamZ = asp < 0.72 ? 7.35 : asp < 1.05 ? 5.65 : 4.92;
       const stageScale = w < 640 ? 0.68 : isTablet ? 0.86 : 1.0;
-      const rightOffset = isDesktop ? 0.78 : isTablet ? (asp >= 1.0 ? 0.56 : 0.34) : 0.0;
-      const productY = isDesktop ? 0.02 : isTablet ? 0.05 : 0.62;
-      const productScale = isDesktop ? 0.76 : isTablet ? 0.72 : 0.48;
+      const rightOffset = isDesktop ? 0.62 : isTablet ? (asp >= 1.0 ? 0.52 : 0.32) : 0.0;
+      const productY = isDesktop ? 0.02 : isTablet ? 0.05 : 0.68;
+      const productScale = isDesktop ? 0.74 : isTablet ? 0.7 : 0.44;
       const doorDestX = isDesktop ? 1.32 : isTablet ? (asp >= 1.0 ? 0.84 : 0.48) : 0.0;
       const doorDestY = isDesktop ? -1.57 : isTablet ? -1.22 : -0.46;
       const doorDestZ = isDesktop ? -2.35 : isTablet ? -2.05 : -1.9;
@@ -553,7 +553,7 @@ export const PrintToFrameHero: React.FC = () => {
         0,
         0.1,
         Math.sin(clamp01(s5Rotate * 0.5 + (1 - s7Glass) * 0.5) * Math.PI) *
-          (s5Rotate > 0 ? 1 : 0)
+        (s5Rotate > 0 ? 1 : 0)
       );
       const boxTopViewTiltX =
         Math.sin(clamp01((s8Packing - 0.22) / 0.72) * Math.PI) *
@@ -775,9 +775,8 @@ export const PrintToFrameHero: React.FC = () => {
       >
         <div className="w-5 h-7 rounded-full border border-red-900/30 bg-white/70 flex items-start justify-center p-1">
           <span
-            className={`w-1 h-1.5 rounded-full bg-red-600 ${
-              prefersReducedMotion ? "" : "animate-bounce"
-            }`}
+            className={`w-1 h-1.5 rounded-full bg-red-600 ${prefersReducedMotion ? "" : "animate-bounce"
+              }`}
           />
         </div>
         <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-600">
@@ -859,11 +858,10 @@ export const PrintToFrameHero: React.FC = () => {
                       aria-pressed={active}
                       aria-label={`Select frame ${item.name}`}
                       title={`${item.name} — ${item.patternLabel}`}
-                      className={`group flex flex-col items-center gap-0.5 md:gap-1 p-1 md:p-1.5 rounded-lg md:rounded-xl border transition-colors duration-100 cursor-pointer ${
-                        active
+                      className={`group flex flex-col items-center gap-0.5 md:gap-1 p-1 md:p-1.5 rounded-lg md:rounded-xl border transition-colors duration-100 cursor-pointer ${active
                           ? "border-red-600 bg-red-50/90 ring-2 ring-red-600/20 shadow-sm"
                           : "border-zinc-200 bg-white/80 hover:border-red-300 hover:bg-red-50/40"
-                      }`}
+                        }`}
                     >
                       <span
                         className="w-5 h-5 md:w-6 md:h-6 rounded-md border border-black/15 shadow-inner block relative overflow-hidden"
@@ -924,11 +922,10 @@ export const PrintToFrameHero: React.FC = () => {
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`Jump to ${sceneItem.shortLabel}`}
                 title={sceneItem.shortLabel}
-                className={`whitespace-nowrap px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-[9.5px] sm:text-[11px] font-mono transition-colors duration-75 cursor-pointer flex items-center gap-1 ${
-                  isCurrent
+                className={`whitespace-nowrap px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-[9.5px] sm:text-[11px] font-mono transition-colors duration-75 cursor-pointer flex items-center gap-1 ${isCurrent
                     ? "bg-red-600 text-white font-semibold border border-red-700/40 shadow-[0_4px_14px_rgba(220,38,38,0.32)]"
                     : "bg-transparent text-zinc-600 hover:text-red-700 hover:bg-red-50 border border-transparent"
-                }`}
+                  }`}
               >
                 <span className={`transition-colors duration-75 ${isCurrent ? "text-red-100" : "text-zinc-400"}`}>
                   {stageNum}
@@ -956,22 +953,20 @@ export const PrintToFrameHero: React.FC = () => {
               className="group flex items-center gap-2 py-0.5 cursor-pointer"
             >
               <span
-                className={`text-[10px] font-mono tracking-wide px-2 py-0.5 rounded bg-[#fffcf8]/92 border border-red-900/15 shadow-sm transition-all duration-200 ${
-                  isCurrent
+                className={`text-[10px] font-mono tracking-wide px-2 py-0.5 rounded bg-[#fffcf8]/92 border border-red-900/15 shadow-sm transition-all duration-200 ${isCurrent
                     ? "opacity-100 text-red-700 font-semibold translate-x-0"
                     : "opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-zinc-700"
-                }`}
+                  }`}
               >
                 {sceneItem.shortLabel}
               </span>
               <span
-                className={`w-1.5 rounded-full transition-all duration-300 block ${
-                  isCurrent
+                className={`w-1.5 rounded-full transition-all duration-300 block ${isCurrent
                     ? "h-6 bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
                     : isDone
                       ? "h-2 bg-red-300 group-hover:bg-red-500"
                       : "h-2 bg-zinc-300 group-hover:bg-red-400"
-                }`}
+                  }`}
               />
             </button>
           );
