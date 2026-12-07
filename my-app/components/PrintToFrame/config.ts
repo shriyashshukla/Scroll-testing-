@@ -112,6 +112,22 @@ export const FRAME_CATALOG: FrameCatalogItem[] = [
   },
 ];
 
+export interface WallColorItem {
+  id: string;
+  name: string;
+  hex: string;
+}
+
+export const DEFAULT_WALL_COLOR_ID = "slate-blue";
+
+export const WALL_COLOR_CATALOG: WallColorItem[] = [
+  { id: "slate-blue", name: "Slate Blue", hex: "#548cb3" },
+  { id: "studio-ivory", name: "Gallery Off-White", hex: "#f2ece4" },
+  { id: "crimson-clay", name: "Crimson Clay", hex: "#8e2d34" },
+  { id: "sage-olive", name: "Sage Mist", hex: "#5e7a6d" },
+  { id: "charcoal-slate", name: "Modern Charcoal", hex: "#2f3640" },
+];
+
 export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
   {
     id: 1,
@@ -123,7 +139,7 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
       "Hero load · Canon PRO-series studio plotter centered on warm red & off-white canvas with subtle idle motion.",
     align: "center",
     start: 0.0,
-    end: 0.08,
+    end: 0.075,
     focusProgress: 0.0,
   },
   {
@@ -135,9 +151,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Scroll · Artwork progressively emerges from the wide-format throat beneath the sweeping printhead.",
     align: "left",
-    start: 0.08,
-    end: 0.19,
-    focusProgress: 0.14,
+    start: 0.075,
+    end: 0.175,
+    focusProgress: 0.13,
   },
   {
     id: 3,
@@ -148,9 +164,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Artwork clears the platen, flattens to museum tolerance, and glides smoothly to the showcase axis.",
     align: "left",
-    start: 0.19,
-    end: 0.28,
-    focusProgress: 0.24,
+    start: 0.175,
+    end: 0.255,
+    focusProgress: 0.22,
   },
   {
     id: 4,
@@ -161,9 +177,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Your default walnut frame locks cleanly onto the print, then six empty patterned 3D frames glide in from left and right — click any to choose your frame.",
     align: "left",
-    start: 0.28,
-    end: 0.45,
-    focusProgress: 0.425,
+    start: 0.255,
+    end: 0.415,
+    focusProgress: 0.39,
   },
   {
     id: 5,
@@ -174,9 +190,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Completed framed artwork rotates in 3D to reveal chamfered moulding depth, pattern grain, and rear pocket.",
     align: "left",
-    start: 0.45,
-    end: 0.56,
-    focusProgress: 0.505,
+    start: 0.415,
+    end: 0.505,
+    focusProgress: 0.46,
   },
   {
     id: 6,
@@ -187,9 +203,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Conservation green backing board slides into the rear rabbet pocket and locks with brass turn-clips.",
     align: "left",
-    start: 0.56,
-    end: 0.65,
-    focusProgress: 0.605,
+    start: 0.505,
+    end: 0.585,
+    focusProgress: 0.545,
   },
   {
     id: 7,
@@ -200,9 +216,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Optically clear tempered museum glass glides diagonally into the frame rabbet, sealing the artwork beneath.",
     align: "left",
-    start: 0.65,
-    end: 0.74,
-    focusProgress: 0.695,
+    start: 0.585,
+    end: 0.665,
+    focusProgress: 0.625,
   },
   {
     id: 8,
@@ -213,9 +229,9 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     description:
       "Honeycomb bubble wrap shields the glazed frame before sliding into an open kraft carton that folds shut and seals.",
     align: "left",
-    start: 0.74,
-    end: 0.86,
-    focusProgress: 0.80,
+    start: 0.665,
+    end: 0.775,
+    focusProgress: 0.72,
   },
   {
     id: 9,
@@ -224,10 +240,23 @@ export const PRINT_TO_FRAME_SCENES: SceneCopyItem[] = [
     dockLabel: "Doorstep",
     title: "Delivered Ready to Your Doorstep",
     description:
-      "Sealed parcel spins 360°, travels back onto the golden-hour 3D house porch steps, and lands in front of the doorway.",
+      "Sealed parcel lands on the golden-hour 3D porch steps as the turquoise craft doorway opens and closes.",
     align: "left",
-    start: 0.86,
+    start: 0.775,
+    end: 0.885,
+    focusProgress: 0.845,
+  },
+  {
+    id: 10,
+    eyebrow: "10 / LIVING ROOM DISPLAY",
+    shortLabel: "10 Living room",
+    dockLabel: "In Room",
+    title: "Unboxed & Hung in Your Living Room",
+    description:
+      "Your parcel unboxes in the styled living room as the finished framed artwork lifts and mounts onto the gallery wall above the sofa.",
+    align: "left",
+    start: 0.885,
     end: 1.01,
-    focusProgress: 0.96,
+    focusProgress: 0.985,
   },
 ];

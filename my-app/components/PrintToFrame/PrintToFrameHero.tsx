@@ -8,9 +8,11 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import {
   DEFAULT_FRAME_STYLE_ID,
+  DEFAULT_WALL_COLOR_ID,
   FEATURED_ARTWORK,
   FRAME_CATALOG,
   PRINT_TO_FRAME_SCENES,
+  WALL_COLOR_CATALOG,
   type FrameStyleId,
 } from "./config";
 import { createStudioTextures } from "./textures";
@@ -18,6 +20,7 @@ import { createStudioPrinter } from "./printerBuilder";
 import { createFramedArtworkRig, type MiteredRailSet } from "./frameBuilder";
 import { createDoorstepRig } from "./doorstepBuilder";
 import { createFloatingFramesRig } from "./floatingFramesBuilder";
+import { createRoomRig } from "./roomSceneBuilder";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -61,11 +64,14 @@ export const PrintToFrameHero: React.FC = () => {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [selectedFrameId, setSelectedFrameId] = useState<FrameStyleId>(DEFAULT_FRAME_STYLE_ID);
   const [hoveredFrameId, setHoveredFrameId] = useState<FrameStyleId | null>(null);
+  const [selectedWallId, setSelectedWallId] = useState<string>(DEFAULT_WALL_COLOR_ID);
 
   // Mirror React interaction state in refs for zero-overhead WebGL loop updates
   const selectedFrameIdRef = useRef<FrameStyleId>(DEFAULT_FRAME_STYLE_ID);
   const hoveredFrameIdRef = useRef<FrameStyleId | null>(null);
+  const selectedWallIdRef = useRef<string>(DEFAULT_WALL_COLOR_ID);
   const frameSwapBounceRef = useRef(0);
+  const replayRoomRequestRef = useRef(false);
 
   const selectFrame = (id: FrameStyleId) => {
     selectedFrameIdRef.current = id;
@@ -73,8 +79,19 @@ export const PrintToFrameHero: React.FC = () => {
     frameSwapBounceRef.current = 1.0;
   };
 
+  const selectWallColor = (id: string) => {
+    selectedWallIdRef.current = id;
+    setSelectedWallId(id);
+  };
+
+  const replayRoomHang = () => {
+    replayRoomRequestRef.current = true;
+  };
+
   const selectedFrameMeta =
     FRAME_CATALOG.find((f) => f.id === selectedFrameId) || FRAME_CATALOG[0];
+  const selectedWallMeta =
+    WALL_COLOR_CATALOG.find((w) => w.id === selectedWallId) || WALL_COLOR_CATALOG[0];
   const hoveredFrameMeta = hoveredFrameId
     ? FRAME_CATALOG.find((f) => f.id === hoveredFrameId) || null
     : null;
@@ -88,7 +105,8 @@ export const PrintToFrameHero: React.FC = () => {
     )
   );
   const activeScene = PRINT_TO_FRAME_SCENES[activeSceneIndex] || PRINT_TO_FRAME_SCENES[0];
-  const isFrameStudioStep = scrollProgress >= 0.28 && scrollProgress < 0.45;
+  const isFrameStudioStep = scrollProgress >= 0.255 && scrollProgress < 0.415;
+  const isRoomStep = scrollProgress >= 0.885;
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -265,6 +283,10 @@ export const PrintToFrameHero: React.FC = () => {
     const doorstepRig = createDoorstepRig();
     scene.add(doorstepRig.group);
 
+    const roomRig = createRoomRig();
+    roomRig.setResponsive(layout.isCompact);
+    scene.add(roomRig.group);
+
     // =========================================================================
     // 5. RAYCASTER FOR INTERACTIVE BACKGROUND FLOATING 3D FRAMES + SCROLL STATE
     // =========================================================================
@@ -272,6 +294,7 @@ export const PrintToFrameHero: React.FC = () => {
     const pointerNdc = new THREE.Vector2();
     let floatingWeightLive = 0;
     let appliedFrameId: FrameStyleId = DEFAULT_FRAME_STYLE_ID;
+    let appliedWallId: string = DEFAULT_WALL_COLOR_ID;
 
     const state = {
       progress: 0.0,
@@ -358,18 +381,22 @@ export const PrintToFrameHero: React.FC = () => {
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       layout = getResponsiveLayout(w, h);
+      roomRig.setResponsive(layout.isCompact);
       ScrollTrigger.refresh();
     };
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(host);
 
     // =========================================================================
-    // 6. PER-FRAME 3D SCENE EVALUATOR (SCENES 01 -> 09)
+    // 6. PER-FRAME 3D SCENE EVALUATOR (SCENES 01 -> 10)
     // =========================================================================
     const clock = new THREE.Clock();
     let rafId = 0;
     let prevElapsed = 0;
+    let prevWallMs = performance.now();
     let doorstepSpinTime = 0;
+    let doorCycleTime = 0;
+    let roomAutoTime = 0;
 
     const feedClipZLocal = printerRig.feedClipZ;
     const nozzleZLocal = printerRig.nozzleZ;
@@ -380,14 +407,22 @@ export const PrintToFrameHero: React.FC = () => {
     const renderFrame = () => {
       rafId = window.requestAnimationFrame(renderFrame);
       const elapsed = clock.getElapsedTime();
-      const dt = Math.min(Math.max(elapsed - prevElapsed, 0), 0.05);
+      const dt = Math.min(Math.max(elapsed - prevElapsed, 0), 0.25);
       prevElapsed = elapsed;
+      const nowMs = performance.now();
+      const wallDt = Math.min(Math.max((nowMs - prevWallMs) / 1000, 0), 0.5);
+      prevWallMs = nowMs;
       const p = state.progress;
 
-      // Sync active frame texture/pattern immediately without scene teardown
+      // Sync active frame texture & living room wall color without scene teardown
       if (appliedFrameId !== selectedFrameIdRef.current) {
         appliedFrameId = selectedFrameIdRef.current;
         framedRig.setFrameStyle(appliedFrameId);
+      }
+      if (appliedWallId !== selectedWallIdRef.current) {
+        appliedWallId = selectedWallIdRef.current;
+        const wallItem = WALL_COLOR_CATALOG.find((w) => w.id === appliedWallId);
+        if (wallItem) roomRig.setWallColor(wallItem.hex);
       }
       if (frameSwapBounceRef.current > 0.001) {
         frameSwapBounceRef.current = Math.max(0, frameSwapBounceRef.current - dt * 3.2);
@@ -400,22 +435,56 @@ export const PrintToFrameHero: React.FC = () => {
       const parallaxX = reduced ? 0 : state.smoothMouseX * 0.09;
       const parallaxY = reduced ? 0 : state.smoothMouseY * 0.05;
 
-      // Continuous 9-stage scroll progress curves:
-      const s2Print = smoothstep(0.08, 0.19, p);        // 02: Print emerges
-      const s3ZoomMove = smoothstep(0.19, 0.28, p);     // 03: Zooms & shifts right
-      const s4FrameIn = smoothstep(0.28, 0.365, p);     // 04a: Default frame locks onto print first
-      const s5Rotate = smoothstep(0.45, 0.56, p);       // 05: 3D rotation to expose bevel depth & rear cavity
-      const s6Backing = smoothstep(0.56, 0.65, p);      // 06: Green conservation backing panel inserts
-      const s7Glass = smoothstep(0.65, 0.74, p);        // 07: Return front & UV museum glass glides in
-      const s8Packing = smoothstep(0.74, 0.86, p);      // 08: Bubble wrap -> slides into honey-kraft crate -> seals
-      const s9Doorstep = smoothstep(0.86, 0.96, p);     // 09: Parcel spins 360° onto 3D house porch steps & stays delivered
+      // Continuous 10-stage scroll progress curves:
+      const s2Print = smoothstep(0.075, 0.175, p);      // 02: Print emerges
+      const s3ZoomMove = smoothstep(0.175, 0.255, p);   // 03: Zooms & shifts right
+      const s4FrameIn = smoothstep(0.255, 0.335, p);    // 04a: Default frame locks onto print first
+      const s5Rotate = smoothstep(0.415, 0.505, p);     // 05: 3D rotation to expose bevel depth & rear cavity
+      const s6Backing = smoothstep(0.505, 0.585, p);    // 06: Green conservation backing panel inserts
+      const s7Glass = smoothstep(0.585, 0.665, p);      // 07: Return front & UV museum glass glides in
+      const s8Packing = smoothstep(0.665, 0.775, p);    // 08: Bubble wrap -> slides into honey-kraft crate -> seals
+      const s9Doorstep = smoothstep(0.775, 0.84, p);    // 09: Parcel lands on 3D house porch steps & greeting opens
+      const s10Room = smoothstep(0.88, 0.915, p);       // 10: Living room enters; human unboxes & hangs framed photo on wall
+      const roomEase = easeOutCubic(s10Room);
 
-      // Live turntable spin when parcel sits on doorstep (Stage 09)
-      if (s9Doorstep > 0.2 && !reduced) {
-        doorstepSpinTime += dt;
+      // Live turntable spin & brisk doorway open/peek/close cycle while viewing Stage 09 porch
+      const onPorchFactor = s9Doorstep * (1 - roomEase);
+      if (onPorchFactor > 0.2 && !reduced) {
+        doorstepSpinTime += wallDt;
       } else {
-        doorstepSpinTime = lerp(doorstepSpinTime, 0, 0.14);
+        doorstepSpinTime = lerp(doorstepSpinTime, 0, 0.18);
       }
+
+      if (onPorchFactor > 0.35) {
+        doorCycleTime += wallDt;
+      } else {
+        doorCycleTime = 0;
+      }
+
+      // Live take-out-of-box & mount-on-wall animation inside Stage 10 Living Room
+      if (s10Room > 0.35) {
+        if (replayRoomRequestRef.current) {
+          roomAutoTime = 0;
+          replayRoomRequestRef.current = false;
+        }
+        roomAutoTime += wallDt;
+      } else {
+        roomAutoTime = 0;
+      }
+      const roomAnim = clamp01(roomAutoTime / 4.0);
+
+      const doorArrivalWeight = smoothstep(0.45, 0.92, s9Doorstep) * (1 - roomEase);
+      const cycleDuration = 4.0;
+      const cyclePhase = ((doorCycleTime + 0.5) % cycleDuration) / cycleDuration;
+      const cycleOpenClose =
+        cyclePhase < 0.28
+          ? easeOutCubic(smoothstep(0.0, 0.28, cyclePhase))
+          : cyclePhase < 0.52
+            ? 1.0
+            : cyclePhase < 0.8
+              ? 1.0 - smoothstep(0.52, 0.8, cyclePhase)
+              : 0.0;
+      const doorOpenAmount = doorArrivalWeight * cycleOpenClose;
 
       // ── Idle Motion (Scene 1 before scroll begins)
       const idleAmt = reduced ? 0 : 1 - smoothstep(0.01, 0.12, p);
@@ -472,27 +541,47 @@ export const PrintToFrameHero: React.FC = () => {
         clipPlaneZ: feedClipZLocal * layout.stageScale,
       });
 
-      // Product group transform across Stages 03 -> 09
+      // Product group transform across Stages 03 -> 10
       const zoomEase = easeOutCubic(s3ZoomMove);
       const packLiftArc =
         Math.sin(clamp01((s8Packing - 0.16) / 0.78) * Math.PI) *
-        (s8Packing > 0.16 && s8Packing < 0.95 ? 1 : 0);
+        (s8Packing > 0.16 && s8Packing < 0.95 ? 1 : 0) *
+        (1 - roomEase);
       const doorEase = easeOutCubic(s9Doorstep);
       const slotAlignY = printerBaseY + printerRig.slotY * layout.stageScale;
       const inspectShiftX = Math.sin(s5Rotate * Math.PI) * -0.18 * (layout.rightOffset > 0 ? 1 : 0);
-      const targetX =
+      const preRoomX =
         lerp(printShiftX, lerp(layout.rightOffset, layout.doorDestX, doorEase), zoomEase) +
-        inspectShiftX;
-      const flightHopY = Math.sin(doorEase * Math.PI) * 0.24;
+        inspectShiftX * (1 - roomEase);
+      const flightHopY = Math.sin(doorEase * Math.PI) * 0.24 * (1 - roomEase);
       const destY = lerp(layout.productY, layout.doorDestY, doorEase) + flightHopY;
-      const targetY = lerp(slotAlignY + idleFloatY, destY, zoomEase) - packLiftArc * 0.36;
-      const targetZ = lerp(0, lerp(0.42, layout.doorDestZ, doorEase), zoomEase) + swapPulse * 0.09;
-
-      const finalProductScale =
+      const preRoomY = lerp(slotAlignY + idleFloatY, destY, zoomEase) - packLiftArc * 0.36;
+      const preRoomZ = lerp(0, lerp(0.42, layout.doorDestZ, doorEase), zoomEase) + swapPulse * 0.09;
+      const preRoomScale =
         lerp(layout.stageScale, layout.productScale, zoomEase) *
         lerp(1.0, 0.64, packLiftArc) *
         lerp(1.0, layout.doorScaleMult, doorEase) *
         (1 + swapPulse * 0.045);
+
+      // Stage 10 Living Room unboxing -> lifting -> hanging targets
+      const roomCenterX = layout.isCompact ? 0.0 : 0.68;
+      const roomFloorY = -1.25;
+      const roomBoxY = roomFloorY + 0.34;
+      const roomBoxZ = 0.52;
+      const roomBoxScale = layout.isCompact ? 0.34 : 0.48;
+      const roomWallY = layout.isCompact ? 0.02 : 0.58;
+      const roomWallZ = -0.37;
+      const roomWallScale = layout.isCompact ? 0.4 : 0.54;
+
+      const roomLiftPhase = easeOutCubic(smoothstep(0.14, 0.74, roomAnim));
+      const roomTargetY = lerp(roomBoxY, roomWallY, roomLiftPhase);
+      const roomTargetZ = lerp(roomBoxZ, roomWallZ, roomLiftPhase);
+      const roomTargetScale = lerp(roomBoxScale, roomWallScale, roomLiftPhase);
+
+      const targetX = lerp(preRoomX, roomCenterX, roomEase);
+      const targetY = lerp(preRoomY, roomTargetY, roomEase);
+      const targetZ = lerp(preRoomZ, roomTargetZ, roomEase);
+      const finalProductScale = lerp(preRoomScale, roomTargetScale, roomEase);
 
       framedRig.productGroup.position.set(targetX, targetY, targetZ);
       framedRig.productGroup.scale.setScalar(finalProductScale);
@@ -507,7 +596,7 @@ export const PrintToFrameHero: React.FC = () => {
       animateRailSet(framedRig.rails, s4FrameIn, 1.05, 0.35, 0);
 
       // ── 4. FLOATING EMPTY 3D FRAMES (Arrive Left -> Center & Right -> Center AFTER hero frame locks in)
-      const stage4FloatWeight = smoothstep(0.365, 0.43, p) * (1 - smoothstep(0.45, 0.51, p));
+      const stage4FloatWeight = smoothstep(0.335, 0.395, p) * (1 - smoothstep(0.415, 0.47, p));
       floatingWeightLive = stage4FloatWeight;
 
       floatingFramesRig.update({
@@ -519,10 +608,10 @@ export const PrintToFrameHero: React.FC = () => {
         reducedMotion: reduced,
       });
 
-      const doorAppear = smoothstep(0.86, 0.91, p);
+      const doorAppear = smoothstep(0.775, 0.815, p) * (1 - roomEase);
       const doorAppearEase = easeOutCubic(doorAppear);
 
-      // ── 5. 3D ROTATION ACROSS FRAMING, BACKING, BOX PACKING & DOORSTEP SPIN
+      // ── 5. 3D ROTATION ACROSS FRAMING, BACKING, BOX PACKING, DOORSTEP SPIN & ROOM HANG
       const tiltOnFrame = lerp(0, -0.18, easeOutCubic(s4FrameIn));
       const turnToBack = lerp(0, -2.3, smoothstep(0.0, 1.0, s5Rotate));
       const slightPartialReturn = lerp(0, 0.22, smoothstep(0.0, 0.8, s6Backing));
@@ -536,9 +625,9 @@ export const PrintToFrameHero: React.FC = () => {
         (s8Packing > 0.2 ? 1 : 0);
       const doorstepScrollSpin =
         easeOutCubic(s9Doorstep) * (Math.PI * 2) + lerp(0, -0.44, easeOutCubic(s9Doorstep));
-      const doorstepLiveSpin = s9Doorstep * doorstepSpinTime * 0.42;
+      const doorstepLiveSpin = onPorchFactor * doorstepSpinTime * 0.42;
 
-      framedRig.productGroup.rotation.y =
+      const preRoomRotY =
         tiltOnFrame +
         turnToBack +
         slightPartialReturn +
@@ -546,8 +635,10 @@ export const PrintToFrameHero: React.FC = () => {
         boxInspectYaw +
         doorstepScrollSpin +
         doorstepLiveSpin +
-        swapPulse * 0.14 +
-        parallaxX * 0.5;
+        swapPulse * 0.14;
+
+      framedRig.productGroup.rotation.y =
+        preRoomRotY * (1 - roomEase) + parallaxX * lerp(0.5, 0.06, roomEase);
 
       const xTiltInspect = lerp(
         0,
@@ -559,11 +650,12 @@ export const PrintToFrameHero: React.FC = () => {
         Math.sin(clamp01((s8Packing - 0.22) / 0.72) * Math.PI) *
         0.3 *
         (s8Packing > 0.22 ? 1 : 0);
-      framedRig.productGroup.rotation.x =
+      const preRoomRotX =
         (s5Rotate > 0 ? lerp(0.08, 0.0, smoothstep(0.0, 0.42, s7Glass)) * s5Rotate : 0) +
         boxTopViewTiltX +
-        xTiltInspect * 0.25 +
-        parallaxY * 0.3;
+        xTiltInspect * 0.25;
+      framedRig.productGroup.rotation.x =
+        preRoomRotX * (1 - roomEase) + parallaxY * lerp(0.3, 0.05, roomEase);
 
       // ── 6. GREEN BACKING PANEL & UV MUSEUM GLASS GLAZING
       framedRig.backingGroup.visible = s6Backing > 0.005;
@@ -580,11 +672,11 @@ export const PrintToFrameHero: React.FC = () => {
       );
       framedRig.glassGroup.rotation.y = lerp(-0.12, 0, glassEase);
       framedRig.updateGlassSheen(
-        lerp(-0.42, 0.25, s7Glass),
+        lerp(-0.42, 0.25, s7Glass) + Math.sin(elapsed * 0.8) * 0.08 * roomEase,
         0.78 + Math.sin(glassInsert * Math.PI) * 0.65
       );
 
-      // ── 7. STAGE 08: BUBBLE WRAP -> SLIDES INTO OPEN ART BOX -> FLAPS FOLD & SEAL
+      // ── 7. STAGE 08 PACKING -> STAGE 09 PORCH -> STAGE 10 ROOM UNBOXING
       const wrapEase = easeOutCubic(smoothstep(0.0, 0.3, s8Packing));
       const guardEase = easeOutCubic(smoothstep(0.1, 0.36, s8Packing));
       const liftAboveBoxEase = easeOutCubic(smoothstep(0.22, 0.42, s8Packing));
@@ -595,52 +687,72 @@ export const PrintToFrameHero: React.FC = () => {
       const boxAppearEase = easeOutCubic(smoothstep(0.24, 0.44, s8Packing));
       const boxSealEase = easeOutCubic(smoothstep(0.9, 1.0, s8Packing));
 
-      const showPackShell = s8Packing > 0.005;
+      const roomOpenEase = easeOutCubic(smoothstep(0.0, 0.22, roomAnim));
+      const roomUnwrapFade = 1 - smoothstep(0.1, 0.26, roomAnim);
+      const roomBoxFade = 1 - smoothstep(0.26, 0.5, roomAnim);
+
+      const effectiveMainFlap = mainFlapClose * (1 - roomOpenEase * roomEase);
+      const effectiveDustFlap = dustFlapClose * (1 - roomOpenEase * roomEase);
+
+      const showPackShell = s8Packing > 0.005 && (roomEase < 0.05 || roomUnwrapFade > 0.02);
       framedRig.bubbleWrapGroup.visible = showPackShell;
       framedRig.bubbleWrapGroup.scale.set(
         lerp(1.14, 1.0, wrapEase),
         lerp(1.12, 1.0, wrapEase),
-        lerp(1.85, 1.0, wrapEase)
+        lerp(1.85, 1.0, wrapEase) * lerp(1.0, 1.18, (1 - roomUnwrapFade) * roomEase)
       );
       framedRig.cornerGuards.forEach((cg) => {
         const bx = cg.userData.baseX as number;
         const by = cg.userData.baseY as number;
         const sx = cg.userData.sx as number;
         const sy = cg.userData.sy as number;
-        cg.position.set(bx + sx * 0.38 * (1 - guardEase), by + sy * 0.38 * (1 - guardEase), 0);
+        const guardRetract = roomEase > 0.05 ? 1 - roomUnwrapFade : 1 - guardEase;
+        cg.position.set(bx + sx * 0.38 * guardRetract, by + sy * 0.38 * guardRetract, 0);
         cg.visible = showPackShell && s8Packing > 0.08;
       });
 
-      const innerLiftY = lerp(0, 1.85, liftAboveBoxEase) * (1 - dropSmooth);
+      const innerLiftY = lerp(0, 1.85, liftAboveBoxEase) * (1 - dropSmooth) * (1 - roomEase);
       framedRig.innerContentGroup.position.set(0, innerLiftY, 0);
-      framedRig.innerContentGroup.visible = mainFlapClose < 0.96;
+      framedRig.innerContentGroup.visible = effectiveMainFlap < 0.96;
 
       const box = framedRig.shippingBox;
-      const boxShown = s8Packing > 0.22;
+      const boxShown = s8Packing > 0.22 && (roomEase < 0.05 || roomBoxFade > 0.02);
       box.group.visible = boxShown;
-      box.group.position.set(0, lerp(-1.35, 0, boxAppearEase), 0);
-      const baseBoxScale = lerp(0.86, 1.0, boxAppearEase);
+      const invProductScale = 1 / Math.max(0.1, finalProductScale);
+      box.group.position.set(
+        0,
+        lerp(lerp(-1.35, 0, boxAppearEase), (roomBoxY - targetY) * invProductScale, roomEase),
+        lerp(0, (roomBoxZ - targetZ) * invProductScale, roomEase)
+      );
+      const baseBoxScale =
+        lerp(0.86, 1.0, boxAppearEase) *
+        lerp(1.0, roomBoxFade * roomBoxScale * invProductScale, roomEase);
       box.group.scale.set(
         baseBoxScale,
-        baseBoxScale * lerp(1.0, 0.72, doorEase),
-        baseBoxScale * lerp(1.0, 1.24, doorEase)
+        baseBoxScale * lerp(lerp(1.0, 0.72, doorEase), 0.72, roomEase),
+        baseBoxScale * lerp(lerp(1.0, 1.24, doorEase), 1.24, roomEase)
       );
 
-      box.leftFlapPivot.rotation.z = lerp(1.95, 0, dustFlapClose);
-      box.rightFlapPivot.rotation.z = lerp(-1.95, 0, dustFlapClose);
-      box.frontFlapPivot.rotation.x = lerp(2.22, 0, mainFlapClose);
-      box.backFlapPivot.rotation.x = lerp(-2.22, 0, mainFlapClose);
+      box.leftFlapPivot.rotation.z = lerp(1.95, 0, effectiveDustFlap);
+      box.rightFlapPivot.rotation.z = lerp(-1.95, 0, effectiveDustFlap);
+      box.frontFlapPivot.rotation.x = lerp(2.22, 0, effectiveMainFlap);
+      box.backFlapPivot.rotation.x = lerp(-2.22, 0, effectiveMainFlap);
 
-      const useSealedCube = mainFlapClose >= 0.94 || s9Doorstep > 0.01;
+      const useSealedCube =
+        effectiveMainFlap >= 0.94 || (s9Doorstep > 0.01 && roomEase < 0.35);
       box.openShellGroup.visible = !useSealedCube;
       box.sealedCubeGroup.visible = useSealedCube;
 
-      box.sealGroup.visible = boxShown && (boxSealEase > 0.02 || s9Doorstep > 0.01);
+      box.sealGroup.visible =
+        boxShown &&
+        (boxSealEase > 0.02 || s9Doorstep > 0.01) &&
+        (roomEase < 0.08 || roomOpenEase < 0.35);
       box.sealGroup.position.set(0, lerp(0.16, 0, Math.max(boxSealEase, doorEase)), 0);
 
-      // ── 8. COMPLETE 3D ARCHITECTURAL HOUSE PORCH & LIGHTING (Stage 09)
+      // ── 8. STAGE 09 3D HOUSE PORCH + STAGE 10 3D LIVING ROOM GALLERY DISPLAY
       doorstepRig.group.visible = doorAppear > 0.005;
       doorstepRig.setReveal(doorAppear);
+      doorstepRig.setDoorAnimation(doorOpenAmount);
 
       const settledBoxScale = layout.productScale * layout.doorScaleMult;
       const halfSettledBoxH = 0.9288 * settledBoxScale;
@@ -656,25 +768,36 @@ export const PrintToFrameHero: React.FC = () => {
       doorstepRig.contactShadowMat.opacity = 0.88 * doorAppear * (0.18 + 0.82 * touchProximity);
       doorstepRig.porchLight.intensity = 2.6 * doorAppear;
 
+      roomRig.setReveal(roomEase);
+
       // ── 9. CAMERA POSITION & TARGET LOOK
       const camZoom = easeOutCubic(s3ZoomMove);
       const feedPullback = Math.sin(s2Print * Math.PI * 0.85) * (1 - camZoom);
-      const finalCamZ =
+      const roomCamZ = layout.isCompact ? 8.35 : 5.42;
+      const roomCamY = layout.isCompact ? -0.52 : 0.06;
+      const roomLookY = layout.isCompact ? -0.68 : -0.05;
+
+      const preRoomCamZ =
         lerp(layout.printerCamZ, layout.frameCamZ, camZoom) +
         feedPullback * 0.55 +
         packLiftArc * 0.95 +
         lerp(0, 0.14, doorEase);
-      const camX = lerp(0.32, 0.0, camZoom) + parallaxX;
-      const camY =
+      const preRoomCamY =
         lerp(0.86, 0.04, camZoom) +
         feedPullback * 0.65 +
-        lerp(0, 1.14, doorEase) +
-        parallaxY;
+        lerp(0, 1.14, doorEase);
+      const preRoomLookY =
+        lerp(-0.14, -0.02, camZoom) - feedPullback * 0.14 - lerp(0, 0.5, doorEase);
+
+      const finalCamZ = lerp(preRoomCamZ, roomCamZ, roomEase);
+      const camX = lerp(0.32, 0.0, camZoom) * (1 - roomEase) + parallaxX * lerp(1, 0.35, roomEase);
+      const camY = lerp(preRoomCamY, roomCamY, roomEase) + parallaxY * lerp(1, 0.35, roomEase);
+
       camera.position.set(camX, camY, finalCamZ);
       camera.lookAt(
-        lerp(0, 0.06, camZoom),
-        lerp(-0.14, -0.02, camZoom) - feedPullback * 0.14 - lerp(0, 0.5, doorEase),
-        lerp(0.05, 0.0, camZoom) + feedPullback * 0.46
+        lerp(0, 0.06, camZoom) * (1 - roomEase) + lerp(0, layout.isCompact ? 0.0 : 0.25, roomEase),
+        lerp(preRoomLookY, roomLookY, roomEase),
+        lerp(0.05, 0.0, camZoom) + feedPullback * 0.46 * (1 - roomEase)
       );
 
       renderer.render(scene, camera);
@@ -697,6 +820,7 @@ export const PrintToFrameHero: React.FC = () => {
       framedRig.dispose();
       floatingFramesRig.dispose();
       doorstepRig.dispose();
+      roomRig.dispose();
       textures.disposeAll();
       artworkTex.dispose();
       shadowFloorGeo.dispose();
@@ -784,14 +908,16 @@ export const PrintToFrameHero: React.FC = () => {
         </span>
       </div>
 
-      {/* Scenes 2–9 — Left-Aligned Editorial Card + Live Pattern Frame Chooser */}
+      {/* Scenes 2–10 — Left-Aligned Editorial Card + Frame Studio + Room Wall Customizer */}
       <div
-        className="pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-14 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-16 md:right-auto md:max-w-md transition-all duration-300"
+        className={`pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-14 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-14 md:right-auto transition-all duration-300 ${
+          isRoomStep ? "md:max-w-[380px]" : "md:max-w-md"
+        }`}
         style={{
-          opacity: scrollProgress >= 0.08 ? clamp01((scrollProgress - 0.06) * 14) : 0,
+          opacity: scrollProgress >= 0.075 ? clamp01((scrollProgress - 0.055) * 14) : 0,
         }}
       >
-        <div className="pointer-events-auto p-3 md:p-6 rounded-xl md:rounded-2xl bg-[#fffcf8]/90 backdrop-blur-md border border-red-900/15 shadow-[0_24px_60px_-15px_rgba(153,27,27,0.16)]">
+        <div className="pointer-events-auto p-3 md:p-6 rounded-xl md:rounded-2xl bg-[#fffcf8]/92 backdrop-blur-md border border-red-900/15 shadow-[0_24px_60px_-15px_rgba(153,27,27,0.16)]">
           <div className="flex items-center justify-between gap-4 mb-1">
             <span className="text-[9.5px] md:text-xs font-mono tracking-[0.2em] uppercase text-red-600 font-semibold">
               {activeScene.eyebrow}
@@ -820,18 +946,20 @@ export const PrintToFrameHero: React.FC = () => {
             </div>
             <div className="hidden md:block">
               <span className="text-zinc-500 block text-[9px] uppercase">Glazing</span>
-              <span className={scrollProgress >= 0.65 ? "text-teal-700 font-medium" : "text-zinc-800"}>
-                {scrollProgress >= 0.65 ? "UV Museum Glass" : FEATURED_ARTWORK.dimensions}
+              <span className={scrollProgress >= 0.585 ? "text-teal-700 font-medium" : "text-zinc-800"}>
+                {scrollProgress >= 0.585 ? "UV Museum Glass" : FEATURED_ARTWORK.dimensions}
               </span>
             </div>
             <div className="hidden md:block">
               <span className="text-zinc-500 block text-[9px] uppercase">Status</span>
               <span className="text-emerald-700 font-medium">
-                {scrollProgress >= 0.86
-                  ? "Doorstep Delivered"
-                  : scrollProgress >= 0.74
-                    ? "Honeycomb Box Crate"
-                    : "Green Acid-Free Seal"}
+                {isRoomStep
+                  ? "Hung on Gallery Wall"
+                  : scrollProgress >= 0.775
+                    ? "Doorstep Delivered"
+                    : scrollProgress >= 0.665
+                      ? "Honeycomb Box Crate"
+                      : "Green Acid-Free Seal"}
               </span>
             </div>
           </div>
@@ -881,14 +1009,67 @@ export const PrintToFrameHero: React.FC = () => {
             </div>
           )}
 
-          {/* Final Stage Store CTAs (Doorstep Delivery Step 09) */}
+          {/* Stage 10 Live Wall Colour Switcher (matching Living Room preview) */}
+          {isRoomStep && (
+            <div className="mt-2 pt-2 md:mt-3 md:pt-3 border-t border-red-900/10">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[9px] md:text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                  Wall Colour
+                </span>
+                <span className="text-[9px] md:text-[10px] font-mono text-sky-700 font-medium">
+                  {selectedWallMeta.name}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {WALL_COLOR_CATALOG.map((wall) => {
+                  const active = wall.id === selectedWallId;
+                  return (
+                    <button
+                      key={wall.id}
+                      type="button"
+                      onClick={() => selectWallColor(wall.id)}
+                      aria-pressed={active}
+                      aria-label={`Set wall colour ${wall.name}`}
+                      title={wall.name}
+                      className={`h-7 flex-1 rounded-lg border transition-transform cursor-pointer ${
+                        active
+                          ? "border-red-600 ring-2 ring-red-600/25 scale-[1.03]"
+                          : "border-zinc-300 hover:border-zinc-500"
+                      }`}
+                      style={{ backgroundColor: wall.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Stage 09 Doorstep -> Room Transition CTA & Stage 10 Replay / Store CTAs */}
           <div
             className="mt-2.5 md:mt-3.5 flex flex-wrap items-center gap-1.5 md:gap-2 transition-all duration-300"
             style={{
-              opacity: scrollProgress >= 0.86 ? 1 : 0,
-              pointerEvents: scrollProgress >= 0.86 ? "auto" : "none",
+              opacity: scrollProgress >= 0.775 ? 1 : 0,
+              pointerEvents: scrollProgress >= 0.775 ? "auto" : "none",
             }}
           >
+            {scrollProgress >= 0.775 && !isRoomStep && (
+              <button
+                type="button"
+                onClick={() => scrollToStageRef.current(0.985)}
+                className="px-3 py-1.5 md:px-3.5 md:py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] md:text-xs font-mono tracking-wider transition-colors cursor-pointer shadow-sm"
+              >
+                Unbox In Room →
+              </button>
+            )}
+            {isRoomStep && (
+              <button
+                type="button"
+                onClick={replayRoomHang}
+                className="px-3 py-1.5 md:px-3.5 md:py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] md:text-xs font-mono tracking-wider transition-colors cursor-pointer shadow-sm"
+              >
+                Replay Hang
+              </button>
+            )}
             <Link
               href="/lucknow"
               className="px-3 py-1.5 md:px-3.5 md:py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] md:text-xs font-mono tracking-wider transition-colors"
@@ -905,7 +1086,7 @@ export const PrintToFrameHero: React.FC = () => {
         </div>
       </div>
 
-      {/* Interactive 01–09 Stage Scrubber Dock (Red & Off-White Pill Chrome) */}
+      {/* Interactive 01–10 Stage Scrubber Dock (Red & Off-White Pill Chrome) */}
       <div className="pointer-events-none absolute bottom-3 sm:bottom-5 inset-x-2 sm:inset-x-3 z-30 flex justify-center">
         <nav
           aria-label="3D Animation Stages"

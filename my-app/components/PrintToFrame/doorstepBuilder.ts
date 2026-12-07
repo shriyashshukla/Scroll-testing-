@@ -7,8 +7,10 @@ export interface DoorstepRig {
   sunsetLight: THREE.DirectionalLight;
   groundShadowMat: THREE.ShadowMaterial;
   contactShadowMat: THREE.MeshBasicMaterial;
-  /** Smoothly illuminates the opaque 3D porch architecture out of #06070a darkness (0 -> 1) */
+  /** Smoothly illuminates the opaque 3D porch architecture out of backdrop color (0 -> 1) */
   setReveal: (alpha: number) => void;
+  /** Drives the Stage 09 door opening and closing swing animation */
+  setDoorAnimation: (openAmt: number) => void;
   dispose: () => void;
 }
 
@@ -429,13 +431,79 @@ export function createDoorstepRig(): DoorstepRig {
   // 5. ARCHITECTURAL EXTERIOR WALL & RIGHT SUNLIT CURTAIN WINDOW
   // =========================================================================
   const wallZ = -0.96;
-  const facadeWall = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(13.5, 8.6)),
-    wallMat
-  );
-  facadeWall.position.set(0.1, 1.35, wallZ);
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-6.65, -2.95);
+  wallShape.lineTo(6.85, -2.95);
+  wallShape.lineTo(6.85, 5.65);
+  wallShape.lineTo(-6.65, 5.65);
+  wallShape.closePath();
+
+  const doorHole = new THREE.Path();
+  doorHole.moveTo(-0.72, 0.0);
+  doorHole.lineTo(-0.72, 2.24);
+  doorHole.lineTo(0.72, 2.24);
+  doorHole.lineTo(0.72, 0.0);
+  doorHole.closePath();
+  wallShape.holes.push(doorHole);
+
+  const wallGeo = trackGeo(new THREE.ShapeGeometry(wallShape));
+  const wallPos = wallGeo.attributes.position;
+  const wallUvs = new Float32Array(wallPos.count * 2);
+  for (let i = 0; i < wallPos.count; i++) {
+    wallUvs[i * 2] = (wallPos.getX(i) + 6.65) / 13.5;
+    wallUvs[i * 2 + 1] = (wallPos.getY(i) + 2.95) / 8.6;
+  }
+  wallGeo.setAttribute("uv", new THREE.BufferAttribute(wallUvs, 2));
+
+  const facadeWall = new THREE.Mesh(wallGeo, wallMat);
+  facadeWall.position.set(0, 0, wallZ);
   facadeWall.receiveShadow = true;
   group.add(facadeWall);
+
+  // Cozy enclosed interior hallway behind doorway opening (revealed when door swings open)
+  const interiorWallMat = trackStdMat({
+    color: 0x3b241d,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+  const interiorBackMat = trackStdMat({
+    color: 0x261712,
+    emissive: 0x452008,
+    emissiveIntensity: 0.25,
+    roughness: 0.92,
+  });
+  const hallW = 1.48;
+  const hallH = 2.26;
+  const hallD = 2.4;
+
+  const hallBack = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(hallW, hallH)),
+    interiorBackMat
+  );
+  hallBack.position.set(0, hallH / 2, wallZ - hallD);
+  group.add(hallBack);
+
+  const hallSideGeo = trackGeo(new THREE.PlaneGeometry(hallD, hallH));
+  const hallLeft = new THREE.Mesh(hallSideGeo, interiorWallMat);
+  hallLeft.rotation.y = Math.PI / 2;
+  hallLeft.position.set(-hallW / 2, hallH / 2, wallZ - hallD / 2);
+  const hallRight = new THREE.Mesh(hallSideGeo, interiorWallMat);
+  hallRight.rotation.y = -Math.PI / 2;
+  hallRight.position.set(hallW / 2, hallH / 2, wallZ - hallD / 2);
+  group.add(hallLeft, hallRight);
+
+  const hallFloorGeo = trackGeo(new THREE.PlaneGeometry(hallW, hallD));
+  const hallFloor = new THREE.Mesh(hallFloorGeo, interiorWallMat);
+  hallFloor.rotation.x = -Math.PI / 2;
+  hallFloor.position.set(0, 0.0, wallZ - hallD / 2);
+  const hallCeil = new THREE.Mesh(hallFloorGeo, interiorBackMat);
+  hallCeil.rotation.x = Math.PI / 2;
+  hallCeil.position.set(0, hallH, wallZ - hallD / 2);
+  group.add(hallFloor, hallCeil);
+
+  const interiorLight = new THREE.PointLight(0xffcb82, 0, 5.2);
+  interiorLight.position.set(0.25, 1.92, wallZ - 0.52);
+  group.add(interiorLight);
 
   // Right exterior window with teal frame, coral sill & glowing amber drapes
   const winX = 2.02;
@@ -513,14 +581,20 @@ export function createDoorstepRig(): DoorstepRig {
   transomGlass.position.set(0, doorH + 0.26, doorZ + 0.02);
   group.add(transomGlass);
 
-  // Main solid turquoise door leaf
+  // Left-hinged swinging turquoise door assembly (pivots inward around x = -doorW / 2)
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(-doorW / 2, 0, doorZ);
+  group.add(doorPivot);
+  const hingeOffset = doorW / 2;
+
   const doorSlab = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(doorW, doorH, 0.07)),
     tealDoorMat
   );
-  doorSlab.position.set(0, doorH / 2, doorZ - 0.03);
+  doorSlab.position.set(hingeOffset, doorH / 2, -0.03);
+  doorSlab.castShadow = true;
   doorSlab.receiveShadow = true;
-  group.add(doorSlab);
+  doorPivot.add(doorSlab);
 
   // Upper 6-pane warm glowing window inset + crisp turquoise grid mullions
   const doorGlassY = 1.48;
@@ -530,31 +604,31 @@ export function createDoorstepRig(): DoorstepRig {
     trackGeo(new THREE.PlaneGeometry(doorGlassW, doorGlassH)),
     curtainGlassMat
   );
-  doorGlass.position.set(0, doorGlassY, doorZ + 0.008);
-  group.add(doorGlass);
+  doorGlass.position.set(hingeOffset, doorGlassY, 0.008);
+  doorPivot.add(doorGlass);
 
   // Window outer frame bezel
   const bezelVGeo = trackGeo(new THREE.BoxGeometry(0.05, doorGlassH + 0.08, 0.035));
   [-doorGlassW / 2 - 0.02, doorGlassW / 2 + 0.02].forEach((bx) => {
     const b = new THREE.Mesh(bezelVGeo, tealDoorMat);
-    b.position.set(bx, doorGlassY, doorZ + 0.015);
-    group.add(b);
+    b.position.set(hingeOffset + bx, doorGlassY, 0.015);
+    doorPivot.add(b);
   });
   // Center vertical & 2 horizontal mullions (creating 2x3 panes)
   const midMullionV = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.026, doorGlassH, 0.026)),
     tealDoorMat
   );
-  midMullionV.position.set(0, doorGlassY, doorZ + 0.015);
-  group.add(midMullionV);
+  midMullionV.position.set(hingeOffset, doorGlassY, 0.015);
+  doorPivot.add(midMullionV);
 
   [-doorGlassH / 6, doorGlassH / 6].forEach((offsetY) => {
     const mullionH = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(doorGlassW, 0.026, 0.026)),
       tealDoorMat
     );
-    mullionH.position.set(0, doorGlassY + offsetY, doorZ + 0.015);
-    group.add(mullionH);
+    mullionH.position.set(hingeOffset, doorGlassY + offsetY, 0.015);
+    doorPivot.add(mullionH);
   });
 
   // Lower vertical tongue-and-groove recessed door slats
@@ -565,28 +639,28 @@ export function createDoorstepRig(): DoorstepRig {
     trackGeo(new THREE.BoxGeometry(panelW, panelH, 0.02)),
     tealTrimMat
   );
-  panelRecess.position.set(0, panelFrameY, doorZ + 0.004);
-  group.add(panelRecess);
+  panelRecess.position.set(hingeOffset, panelFrameY, 0.004);
+  doorPivot.add(panelRecess);
 
   const slatGeo = trackGeo(new THREE.BoxGeometry(0.085, panelH - 0.06, 0.024));
   for (let s = -2; s <= 2; s++) {
     const slat = new THREE.Mesh(slatGeo, tealDoorMat);
-    slat.position.set(s * 0.145, panelFrameY, doorZ + 0.012);
+    slat.position.set(hingeOffset + s * 0.145, panelFrameY, 0.012);
     slat.receiveShadow = true;
-    group.add(slat);
+    doorPivot.add(slat);
   }
 
-  // Brushed copper horizontal letter slot + coral-brass side grip handle
+  // Brushed copper horizontal letter slot + right-edge side grip handle (near swinging edge)
   const mailSlot = new THREE.Mesh(
     trackGeo(new RoundedBoxGeometry(0.32, 0.065, 0.028, 2, 0.008)),
     copperMat
   );
-  mailSlot.position.set(0, 0.94, doorZ + 0.018);
+  mailSlot.position.set(hingeOffset, 0.94, 0.018);
   mailSlot.castShadow = true;
-  group.add(mailSlot);
+  doorPivot.add(mailSlot);
 
   const handleGroup = new THREE.Group();
-  handleGroup.position.set(-0.48, 1.02, doorZ + 0.025);
+  handleGroup.position.set(doorW - 0.22, 1.02, 0.025);
   const escutcheon = new THREE.Mesh(
     trackGeo(new RoundedBoxGeometry(0.075, 0.24, 0.02, 2, 0.008)),
     brassMat
@@ -599,7 +673,7 @@ export function createDoorstepRig(): DoorstepRig {
   gripBar.position.set(0, 0, 0.042);
   handleGroup.add(gripBar);
   handleGroup.castShadow = true;
-  group.add(handleGroup);
+  doorPivot.add(handleGroup);
 
   // =========================================================================
   // 7. LEFT WALL MAILBOX & RIGHT HANGING SUNSET PORCH LANTERN
@@ -676,8 +750,11 @@ export function createDoorstepRig(): DoorstepRig {
 
   group.visible = false;
 
+  let lastRevealAlpha = 0;
+
   const setReveal = (alpha: number) => {
     const a = Math.max(0, Math.min(1, alpha));
+    lastRevealAlpha = a;
     revealTracks.forEach((entry) => {
       entry.material.color.copy(darkVoidColor).lerp(entry.targetColor, a);
       if ("emissiveIntensity" in entry.material) {
@@ -689,7 +766,15 @@ export function createDoorstepRig(): DoorstepRig {
     sunsetLight.intensity = 1.85 * a;
   };
 
+  const setDoorAnimation: DoorstepRig["setDoorAnimation"] = (openAmt) => {
+    const clampedOpen = Math.max(0, Math.min(1, openAmt));
+    const doorAngle = clampedOpen * 1.04;
+    doorPivot.rotation.y = doorAngle;
+    interiorLight.intensity = lastRevealAlpha * (0.2 + 0.8 * clampedOpen) * 3.4;
+  };
+
   setReveal(0);
+  setDoorAnimation(0);
 
   return {
     group,
@@ -698,6 +783,7 @@ export function createDoorstepRig(): DoorstepRig {
     groundShadowMat,
     contactShadowMat,
     setReveal,
+    setDoorAnimation,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
