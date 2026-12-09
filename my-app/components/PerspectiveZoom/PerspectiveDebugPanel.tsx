@@ -277,7 +277,7 @@ export const PerspectiveDebugPanel: React.FC<PerspectiveDebugPanelProps> = ({
 
                   <div className="bg-black/60 p-3 rounded-lg font-mono text-[11px] text-zinc-300 border border-zinc-800 space-y-1">
                     <p className="text-emerald-400 font-bold">Apparent Scale = d / (d - Z)</p>
-                    <p className="text-zinc-500 pt-1">// Example with perspective d = 1000px:</p>
+                    <p className="text-zinc-500 pt-1">{"// Example with perspective d = 1000px:"}</p>
                     <p>When Z = 0px:    Scale = 1000 / 1000 = 1.0x (Original size)</p>
                     <p>When Z = 500px:  Scale = 1000 / 500  = 2.0x (Twice as large)</p>
                     <p>When Z = 800px:  Scale = 1000 / 200  = 5.0x (Flys past screen!)</p>

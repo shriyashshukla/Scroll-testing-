@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Jost } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Jost } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,6 +12,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const interSans = Inter({
+  variable: "--font-clickedart-sans",
+  weight: ["400", "500", "600", "700"],
+  subsets: ["latin"],
+});
+
 const jost = Jost({
   variable: "--font-jost",
   weight: ["400", "600", "700"],
@@ -19,9 +25,9 @@ const jost = Jost({
 });
 
 export const metadata: Metadata = {
-  title: "Twisted Gallery • Three.js & Next.js",
+  title: "ClickedArt • Authentic Photography, Fine Art Prints & 3D Framing Studio",
   description:
-    "Interactive WebGL Twisted Gallery effect with vertex ripple displacement and scroll velocity-driven post-processing distortion.",
+    "Explore authentic Indian photography, custom-framed fine art prints, and our interactive 3D Print-to-Frame studio & Lucknow flagship gallery.",
 };
 
 export default function RootLayout({
@@ -32,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${jost.variable} min-h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${interSans.variable} ${jost.variable} min-h-full antialiased`}
     >
       <body className="min-h-full bg-[#050507] text-[#ededed] antialiased">
         {children}

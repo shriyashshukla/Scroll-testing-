@@ -1,16 +1,18 @@
 import { Navbar } from "@/components/Navbar";
+import { ClickedArtStorefront } from "@/components/Storefront/ClickedArtStorefront";
 import { PrintToFrameHero } from "@/components/PrintToFrame/PrintToFrameHero";
 
 export const metadata = {
-  title: "Print Studio & Lucknow Flagship Store • Scroll-Driven 3D Showcase",
+  title: "ClickedArt • Curated Photography, Fine Art Prints & 3D Framing Studio",
   description:
-    "Interactive Three.js & GSAP ScrollTrigger 3D studio printer to framed artwork experience, delivered to your doorstep.",
+    "Explore authentic Indian photography, custom-framed fine art prints, and our interactive Three.js 3D studio printer to framed artwork experience.",
 };
 
 export default function Home() {
   return (
-    <main className="bg-[#faf5ef] text-zinc-900 min-h-screen">
+    <main className="bg-white text-zinc-900 min-h-screen">
       <Navbar />
+      <ClickedArtStorefront />
       <PrintToFrameHero />
     </main>
   );

@@ -363,7 +363,7 @@ export const PrintToFrameHero: React.FC = () => {
       },
     });
 
-    scrollToStageRef.current = (targetProgress: number) => {
+    const jumpToStage = (targetProgress: number) => {
       const span = trigger.end - trigger.start;
       const targetY = Math.round(trigger.start + span * clamp01(targetProgress));
       if (lenis) {
@@ -372,6 +372,15 @@ export const PrintToFrameHero: React.FC = () => {
         window.scrollTo({ top: targetY, behavior: "auto" });
       }
     };
+    scrollToStageRef.current = jumpToStage;
+
+    const onStorefrontJump = (ev: Event) => {
+      const customEv = ev as CustomEvent<{ progress?: number }>;
+      jumpToStage(customEv.detail?.progress ?? 0);
+    };
+    const onWindowLoad = () => ScrollTrigger.refresh();
+    window.addEventListener("clickedart:jump-studio", onStorefrontJump);
+    window.addEventListener("load", onWindowLoad);
 
     const onResize = () => {
       if (!host) return;
@@ -393,7 +402,7 @@ export const PrintToFrameHero: React.FC = () => {
     const clock = new THREE.Clock();
     let rafId = 0;
     let prevElapsed = 0;
-    let prevWallMs = performance.now();
+    let prevWallMs = 0;
     let doorstepSpinTime = 0;
     let doorCycleTime = 0;
     let roomAutoTime = 0;
@@ -410,7 +419,8 @@ export const PrintToFrameHero: React.FC = () => {
       const dt = Math.min(Math.max(elapsed - prevElapsed, 0), 0.25);
       prevElapsed = elapsed;
       const nowMs = performance.now();
-      const wallDt = Math.min(Math.max((nowMs - prevWallMs) / 1000, 0), 0.5);
+      const wallDt =
+        prevWallMs === 0 ? 0 : Math.min(Math.max((nowMs - prevWallMs) / 1000, 0), 0.5);
       prevWallMs = nowMs;
       const p = state.progress;
 
@@ -810,6 +820,8 @@ export const PrintToFrameHero: React.FC = () => {
     // =========================================================================
     return () => {
       window.cancelAnimationFrame(rafId);
+      window.removeEventListener("clickedart:jump-studio", onStorefrontJump);
+      window.removeEventListener("load", onWindowLoad);
       window.removeEventListener("pointermove", onWindowPointerMove);
       host.removeEventListener("click", onCanvasClick);
       resizeObserver.disconnect();
@@ -831,6 +843,7 @@ export const PrintToFrameHero: React.FC = () => {
 
   return (
     <section
+      id="print-studio"
       ref={sectionRef}
       aria-label="Scroll-driven 3D print to framed artwork showcase"
       className="relative w-full h-screen overflow-hidden bg-[radial-gradient(circle_at_64%_42%,#ffffff_0%,#faf5ef_46%,#f3e6e2_80%,#ebd4ce_100%)] text-zinc-900 select-none"
@@ -910,9 +923,8 @@ export const PrintToFrameHero: React.FC = () => {
 
       {/* Scenes 2–10 — Left-Aligned Editorial Card + Frame Studio + Room Wall Customizer */}
       <div
-        className={`pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-14 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-14 md:right-auto transition-all duration-300 ${
-          isRoomStep ? "md:max-w-[380px]" : "md:max-w-md"
-        }`}
+        className={`pointer-events-none absolute z-20 inset-x-3 sm:inset-x-4 bottom-14 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-10 lg:left-14 md:right-auto transition-all duration-300 ${isRoomStep ? "md:max-w-[380px]" : "md:max-w-md"
+          }`}
         style={{
           opacity: scrollProgress >= 0.075 ? clamp01((scrollProgress - 0.055) * 14) : 0,
         }}
@@ -987,8 +999,8 @@ export const PrintToFrameHero: React.FC = () => {
                       aria-label={`Select frame ${item.name}`}
                       title={`${item.name} — ${item.patternLabel}`}
                       className={`group flex flex-col items-center gap-0.5 md:gap-1 p-1 md:p-1.5 rounded-lg md:rounded-xl border transition-colors duration-100 cursor-pointer ${active
-                          ? "border-red-600 bg-red-50/90 ring-2 ring-red-600/20 shadow-sm"
-                          : "border-zinc-200 bg-white/80 hover:border-red-300 hover:bg-red-50/40"
+                        ? "border-red-600 bg-red-50/90 ring-2 ring-red-600/20 shadow-sm"
+                        : "border-zinc-200 bg-white/80 hover:border-red-300 hover:bg-red-50/40"
                         }`}
                     >
                       <span
@@ -1031,11 +1043,10 @@ export const PrintToFrameHero: React.FC = () => {
                       aria-pressed={active}
                       aria-label={`Set wall colour ${wall.name}`}
                       title={wall.name}
-                      className={`h-7 flex-1 rounded-lg border transition-transform cursor-pointer ${
-                        active
-                          ? "border-red-600 ring-2 ring-red-600/25 scale-[1.03]"
-                          : "border-zinc-300 hover:border-zinc-500"
-                      }`}
+                      className={`h-7 flex-1 rounded-lg border transition-transform cursor-pointer ${active
+                        ? "border-red-600 ring-2 ring-red-600/25 scale-[1.03]"
+                        : "border-zinc-300 hover:border-zinc-500"
+                        }`}
                       style={{ backgroundColor: wall.hex }}
                     />
                   );
@@ -1104,8 +1115,8 @@ export const PrintToFrameHero: React.FC = () => {
                 aria-label={`Jump to ${sceneItem.shortLabel}`}
                 title={sceneItem.shortLabel}
                 className={`whitespace-nowrap px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-[9.5px] sm:text-[11px] font-mono transition-colors duration-75 cursor-pointer flex items-center gap-1 ${isCurrent
-                    ? "bg-red-600 text-white font-semibold border border-red-700/40 shadow-[0_4px_14px_rgba(220,38,38,0.32)]"
-                    : "bg-transparent text-zinc-600 hover:text-red-700 hover:bg-red-50 border border-transparent"
+                  ? "bg-red-600 text-white font-semibold border border-red-700/40 shadow-[0_4px_14px_rgba(220,38,38,0.32)]"
+                  : "bg-transparent text-zinc-600 hover:text-red-700 hover:bg-red-50 border border-transparent"
                   }`}
               >
                 <span className={`transition-colors duration-75 ${isCurrent ? "text-red-100" : "text-zinc-400"}`}>
@@ -1135,18 +1146,18 @@ export const PrintToFrameHero: React.FC = () => {
             >
               <span
                 className={`text-[10px] font-mono tracking-wide px-2 py-0.5 rounded bg-[#fffcf8]/92 border border-red-900/15 shadow-sm transition-all duration-200 ${isCurrent
-                    ? "opacity-100 text-red-700 font-semibold translate-x-0"
-                    : "opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-zinc-700"
+                  ? "opacity-100 text-red-700 font-semibold translate-x-0"
+                  : "opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-zinc-700"
                   }`}
               >
                 {sceneItem.shortLabel}
               </span>
               <span
                 className={`w-1.5 rounded-full transition-all duration-300 block ${isCurrent
-                    ? "h-6 bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
-                    : isDone
-                      ? "h-2 bg-red-300 group-hover:bg-red-500"
-                      : "h-2 bg-zinc-300 group-hover:bg-red-400"
+                  ? "h-6 bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
+                  : isDone
+                    ? "h-2 bg-red-300 group-hover:bg-red-500"
+                    : "h-2 bg-zinc-300 group-hover:bg-red-400"
                   }`}
               />
             </button>
